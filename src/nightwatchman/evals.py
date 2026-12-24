@@ -18,6 +18,7 @@ import datetime as dt
 import json
 import time
 import zlib
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -165,7 +166,12 @@ def summarise(outcomes: list[Outcome], model: str, seconds: float) -> dict[str, 
 
 
 def run_eval(
-    manifest: Path, detector: Detector, llm: LLM, *, root: Path | None = None
+    manifest: Path,
+    detector: Detector,
+    llm: LLM,
+    *,
+    root: Path | None = None,
+    on_case: Callable[[Outcome], None] | None = None,
 ) -> dict[str, Any]:
     root = root or Path.cwd()
     cases = load_cases(manifest)
@@ -173,7 +179,11 @@ def run_eval(
     cached = CachingDetector(detector)
     verifier = Verifier(llm)
     started = time.perf_counter()
-    outcomes = [run_case(c, rules[c.id], cached, verifier, root) for c in cases]
+    outcomes: list[Outcome] = []
+    for case in cases:
+        outcomes.append(run_case(case, rules[case.id], cached, verifier, root))
+        if on_case is not None:
+            on_case(outcomes[-1])
     return summarise(outcomes, llm.model, time.perf_counter() - started)
 
 

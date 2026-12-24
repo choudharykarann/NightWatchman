@@ -281,7 +281,13 @@ def eval_cmd(
     from .evals import run_eval, to_markdown
 
     settings = Settings.from_env()
-    result = run_eval(manifest, _detector(settings), settings.make_llm())
+
+    def progress(o) -> None:  # type: ignore[no-untyped-def]
+        mark = "[green]ok[/]   " if o.alerted == o.expect else "[red]WRONG[/]"
+        got = "alert" if o.alerted else "quiet"
+        console.print(f"{mark} {o.id:<20} {got:<6} ({o.model_calls} model calls)")
+
+    result = run_eval(manifest, _detector(settings), settings.make_llm(), on_case=progress)
     out.mkdir(parents=True, exist_ok=True)
     (out / "latest.json").write_text(json.dumps(result, indent=2) + "\n")
     markdown = to_markdown(result)

@@ -1,0 +1,382 @@
+{
+  "89f0625df4aa": {
+    "id": "alert-me-if-anyone-89f0",
+    "text": "Alert me if anyone on the floor is not wearing a hard hat.",
+    "kind": "presence",
+    "objects": [
+      "person"
+    ],
+    "zone": null,
+    "hours": null,
+    "min_seconds": 1.0,
+    "min_count": 1,
+    "question": "Is any person visible on the floor who is not wearing a hard hat?",
+    "cooldown_s": 30.0,
+    "patrol_every_s": 10.0
+  },
+  "8a40c8379a19": {
+    "id": "alert-me-when-a-8a40",
+    "text": "Alert me when a worker in a high-visibility vest walks onto the floor.",
+    "kind": "presence",
+    "objects": [
+      "person"
+    ],
+    "zone": null,
+    "hours": null,
+    "min_seconds": 1.0,
+    "min_count": 1,
+    "question": "Is there a person wearing a high-visibility vest walking onto the floor?",
+    "cooldown_s": 30.0,
+    "patrol_every_s": 10.0
+  },
+  "3e50fcf6a02d": {
+    "id": "alert-me-if-someone-3e50",
+    "text": "Alert me if someone is lying on the ground.",
+    "kind": "presence",
+    "objects": [
+      "person"
+    ],
+    "zone": null,
+    "hours": null,
+    "min_seconds": 1.0,
+    "min_count": 1,
+    "question": "Is there a person lying on the ground?",
+    "cooldown_s": 30.0,
+    "patrol_every_s": 10.0
+  },
+  "6d97a398f788": {
+    "id": "alert-me-if-anyone-6d97",
+    "text": "Alert me if anyone enters the room.",
+    "kind": "presence",
+    "objects": [
+      "person"
+    ],
+    "zone": null,
+    "hours": null,
+    "min_seconds": 1.0,
+    "min_count": 1,
+    "question": "Is there a person entering the room?",
+    "cooldown_s": 30.0,
+    "patrol_every_s": 10.0
+  },
+  "fe30695a574c": {
+    "id": "alert-me-if-someone-fe30",
+    "text": "Alert me if someone wearing a hat comes in.",
+    "kind": "presence",
+    "objects": [
+      "person"
+    ],
+    "zone": null,
+    "hours": null,
+    "min_seconds": 1.0,
+    "min_count": 1,
+    "question": "Is any person visible wearing a hat?",
+    "cooldown_s": 30.0,
+    "patrol_every_s": 10.0
+  },
+  "1cb5b88d7736": {
+    "id": "alert-me-if-someone-1cb5",
+    "text": "Alert me if someone is carrying a ladder.",
+    "kind": "presence",
+    "objects": [
+      "person"
+    ],
+    "zone": null,
+    "hours": null,
+    "min_seconds": 1.0,
+    "min_count": 1,
+    "question": "Is any person carrying a ladder?",
+    "cooldown_s": 30.0,
+    "patrol_every_s": 10.0
+  },
+  "cee767337934": {
+    "id": "alert-me-if-three-cee7",
+    "text": "Alert me if three or more people are in the room together.",
+    "kind": "presence",
+    "objects": [
+      "person"
+    ],
+    "zone": null,
+    "hours": null,
+    "min_seconds": 1.0,
+    "min_count": 3,
+    "question": "Are there three or more people visible in the room together?",
+    "cooldown_s": 30.0,
+    "patrol_every_s": 10.0
+  },
+  "080c24fdb6bd": {
+    "id": "alert-me-if-someone-080c",
+    "text": "Alert me if someone rides a bicycle through the car park.",
+    "kind": "presence",
+    "objects": [
+      "person",
+      "bicycle"
+    ],
+    "zone": null,
+    "hours": null,
+    "min_seconds": 1.0,
+    "min_count": 1,
+    "question": "Is there a person riding a bicycle in the car park?",
+    "cooldown_s": 30.0,
+    "patrol_every_s": 10.0
+  },
+  "807b4990ff07": {
+    "id": "alert-me-if-a-807b",
+    "text": "Alert me if a red car drives in.",
+    "kind": "presence",
+    "objects": [
+      "car"
+    ],
+    "zone": null,
+    "hours": null,
+    "min_seconds": 1.0,
+    "min_count": 1,
+    "question": "Is there a car in motion in the scene?",
+    "cooldown_s": 30.0,
+    "patrol_every_s": 10.0
+  },
+  "d19e5941c13f": {
+    "id": "alert-me-if-a-d19e",
+    "text": "Alert me if a white car drives in.",
+    "kind": "presence",
+    "objects": [
+      "car"
+    ],
+    "zone": null,
+    "hours": null,
+    "min_seconds": 1.0,
+    "min_count": 1,
+    "question": "Is there a car in the scene?",
+    "cooldown_s": 30.0,
+    "patrol_every_s": 10.0
+  },
+  "26ff79fcd44b": {
+    "id": "alert-me-if-someone-26ff",
+    "text": "Alert me if someone is walking a dog.",
+    "kind": "presence",
+    "objects": [
+      "person",
+      "dog"
+    ],
+    "zone": null,
+    "hours": null,
+    "min_seconds": 1.0,
+    "min_count": 1,
+    "question": "Is there a person walking a dog?",
+    "cooldown_s": 30.0,
+    "patrol_every_s": 10.0
+  },
+  "46214d8ca28b": {
+    "id": "alert-me-if-more-4621",
+    "text": "Alert me if more than three people are in the aisle at once.",
+    "kind": "presence",
+    "objects": [
+      "person"
+    ],
+    "zone": null,
+    "hours": null,
+    "min_seconds": 1.0,
+    "min_count": 4,
+    "question": "Are there four or more people in the aisle at the same time?",
+    "cooldown_s": 30.0,
+    "patrol_every_s": 10.0
+  },
+  "5bc914e09c50": {
+    "id": "alert-me-if-a-5bc9",
+    "text": "Alert me if a customer has fallen on the floor.",
+    "kind": "presence",
+    "objects": [
+      "person"
+    ],
+    "zone": null,
+    "hours": null,
+    "min_seconds": 1.0,
+    "min_count": 1,
+    "question": "Is there a person lying on the floor?",
+    "cooldown_s": 30.0,
+    "patrol_every_s": 10.0
+  },
+  "d043745c82b9": {
+    "id": "alert-me-if-someone-d043",
+    "text": "Alert me if someone is wearing a motorcycle helmet inside the shop.",
+    "kind": "presence",
+    "objects": [
+      "person"
+    ],
+    "zone": null,
+    "hours": null,
+    "min_seconds": 1.0,
+    "min_count": 1,
+    "question": "Is any person visible wearing a motorcycle helmet inside the shop?",
+    "cooldown_s": 30.0,
+    "patrol_every_s": 10.0
+  },
+  "23c1e28015f9": {
+    "id": "alert-me-if-someone-23c1",
+    "text": "Alert me if someone climbs onto the table.",
+    "kind": "presence",
+    "objects": [
+      "person",
+      "dining table"
+    ],
+    "zone": null,
+    "hours": null,
+    "min_seconds": 1.0,
+    "min_count": 1,
+    "question": "Is there a person climbing onto a dining table?",
+    "cooldown_s": 30.0,
+    "patrol_every_s": 10.0
+  },
+  "23c78522420f": {
+    "id": "alert-me-if-anyone-23c7",
+    "text": "Alert me if anyone stands at the table.",
+    "kind": "presence",
+    "objects": [
+      "person"
+    ],
+    "zone": null,
+    "hours": null,
+    "min_seconds": 1.0,
+    "min_count": 1,
+    "question": "Is there a person standing at the table?",
+    "cooldown_s": 30.0,
+    "patrol_every_s": 10.0
+  },
+  "fe437281ffb9": {
+    "id": "alert-me-if-any-fe43",
+    "text": "Alert me if any vehicle drives through.",
+    "kind": "presence",
+    "objects": [
+      "car",
+      "truck",
+      "bus",
+      "motorcycle"
+    ],
+    "zone": null,
+    "hours": null,
+    "min_seconds": 1.0,
+    "min_count": 1,
+    "question": "Is there a car, truck, bus, or motorcycle moving through the scene?",
+    "cooldown_s": 30.0,
+    "patrol_every_s": 10.0
+  },
+  "26bea175ec14": {
+    "id": "alert-me-if-a-26be",
+    "text": "Alert me if a person walks through the car park.",
+    "kind": "presence",
+    "objects": [
+      "person"
+    ],
+    "zone": null,
+    "hours": null,
+    "min_seconds": 1.0,
+    "min_count": 1,
+    "question": "Is there a person walking through the car park?",
+    "cooldown_s": 30.0,
+    "patrol_every_s": 10.0
+  },
+  "7cc49af1fe3e": {
+    "id": "alert-me-if-anyone-7cc4",
+    "text": "Alert me if anyone is standing up while the others are seated.",
+    "kind": "presence",
+    "objects": [
+      "person"
+    ],
+    "zone": null,
+    "hours": null,
+    "min_seconds": 1.0,
+    "min_count": 1,
+    "question": "Is there a person standing while other people are seated?",
+    "cooldown_s": 30.0,
+    "patrol_every_s": 10.0
+  },
+  "a634f5372a34": {
+    "id": "alert-me-if-people-a634",
+    "text": "Alert me if people are fighting.",
+    "kind": "presence",
+    "objects": [
+      "person"
+    ],
+    "zone": null,
+    "hours": null,
+    "min_seconds": 1.0,
+    "min_count": 1,
+    "question": "Is there a person engaged in a physical altercation with another person?",
+    "cooldown_s": 30.0,
+    "patrol_every_s": 10.0
+  },
+  "2a218270c82b": {
+    "id": "alert-me-if-someone-2a21",
+    "text": "Alert me if someone takes a bottle off the table.",
+    "kind": "presence",
+    "objects": [
+      "person",
+      "bottle"
+    ],
+    "zone": null,
+    "hours": null,
+    "min_seconds": 1.0,
+    "min_count": 1,
+    "question": "Is there a person taking a bottle off a dining table or similar surface?",
+    "cooldown_s": 30.0,
+    "patrol_every_s": 10.0
+  },
+  "254a96f05d7a": {
+    "id": "alert-me-if-three-254a",
+    "text": "Alert me if three or more people are standing together.",
+    "kind": "presence",
+    "objects": [
+      "person"
+    ],
+    "zone": null,
+    "hours": null,
+    "min_seconds": 1.0,
+    "min_count": 3,
+    "question": "Are there three or more people standing together in the scene?",
+    "cooldown_s": 30.0,
+    "patrol_every_s": 10.0
+  },
+  "47ca9963983c": {
+    "id": "alert-me-if-someone-47ca",
+    "text": "Alert me if someone is wearing a mask over their face.",
+    "kind": "presence",
+    "objects": [
+      "person"
+    ],
+    "zone": null,
+    "hours": null,
+    "min_seconds": 1.0,
+    "min_count": 1,
+    "question": "Is any person visible with a mask covering their face?",
+    "cooldown_s": 30.0,
+    "patrol_every_s": 10.0
+  },
+  "51d8a0c3398e": {
+    "id": "alert-me-if-someone-51d8",
+    "text": "Alert me if someone is lying on the grass.",
+    "kind": "presence",
+    "objects": [
+      "person"
+    ],
+    "zone": null,
+    "hours": null,
+    "min_seconds": 1.0,
+    "min_count": 1,
+    "question": "Is there a person lying on the grass?",
+    "cooldown_s": 30.0,
+    "patrol_every_s": 10.0
+  },
+  "0658587ad2e7": {
+    "id": "smoke-or-fire-anywhere-0658",
+    "text": "Smoke or fire anywhere, immediately.",
+    "kind": "patrol",
+    "objects": [],
+    "zone": null,
+    "hours": null,
+    "min_seconds": 0.0,
+    "min_count": 1,
+    "question": "Is there visible fire or smoke in the scene?",
+    "cooldown_s": 30.0,
+    "patrol_every_s": 10.0
+  }
+}

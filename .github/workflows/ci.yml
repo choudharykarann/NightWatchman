@@ -9,8 +9,8 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
         with:
           enable-cache: true
       - run: uv sync --locked
@@ -25,16 +25,25 @@ jobs:
     # Replays real footage through the real detector against the golden file.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
         with:
           enable-cache: true
       - run: uv sync --locked
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: |
             models
             data/clips
           key: assets-${{ hashFiles('src/nightwatchman/assets.py') }}
       - run: uv run nwm setup --clips || true  # the model check fails in CI; assets still download
-      - run: uv run pytest -q -m assets
+      - name: Replay real footage
+        run: |
+          set -o pipefail
+          uv run pytest -q -m assets --tb=short 2>&1 | tee replay.log
+      # Logs need a sign-in to read; annotations and the summary do not.
+      - name: Report failures where anyone can read them
+        if: failure()
+        run: |
+          grep -E "^(FAILED|E  )" replay.log | head -40 | while IFS= read -r line; do echo "::error::$line"; done
+          { echo '```'; tail -100 replay.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

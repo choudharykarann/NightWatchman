@@ -22,8 +22,6 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-import numpy as np
-import numpy.typing as npt
 import yaml
 
 from .llm import LLM
@@ -31,7 +29,7 @@ from .orders.compiler import compile_order, order_key
 from .orders.schema import Rule, Zones
 from .pipeline import Detector, Watcher
 from .sources import open_source
-from .types import Detection
+from .types import Detection, Frame
 from .verify import Verifier
 
 
@@ -71,7 +69,7 @@ class CachingDetector:
         self.inner = inner
         self._cache: dict[tuple[tuple[int, ...], int], list[Detection]] = {}
 
-    def __call__(self, image: npt.NDArray[np.uint8]) -> list[Detection]:
+    def __call__(self, image: Frame) -> list[Detection]:
         key = (image.shape, zlib.adler32(image.data))
         if key not in self._cache:
             self._cache[key] = self.inner(image)

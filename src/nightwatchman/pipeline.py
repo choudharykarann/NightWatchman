@@ -21,8 +21,6 @@ from pathlib import Path
 from typing import Protocol
 
 import cv2
-import numpy as np
-import numpy.typing as npt
 
 from .alerts import Notifier
 from .annotate import live_view, thumbnail
@@ -33,11 +31,10 @@ from .rules import RuleEngine, Trigger
 from .sources import Timed
 from .store import Event, Store
 from .track import IouTracker
-from .types import Detection
+from .types import Detection, Frame
 from .verify import Verification, Verifier
 
 log = logging.getLogger("nightwatchman")
-Frame = npt.NDArray[np.uint8]
 
 
 class Detector(Protocol):

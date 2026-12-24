@@ -11,6 +11,8 @@ import cv2
 import numpy as np
 import numpy.typing as npt
 
+from .types import Frame
+
 
 class MotionGate:
     def __init__(
@@ -21,7 +23,7 @@ class MotionGate:
         self.min_fraction = min_fraction
         self._background: npt.NDArray[np.float32] | None = None
 
-    def update(self, frame: npt.NDArray[np.uint8]) -> bool:
+    def update(self, frame: Frame) -> bool:
         """Return True when enough of the frame changed to be worth a detector run."""
         h, w = frame.shape[:2]
         small = cv2.resize(frame, (self.width, max(1, int(h * self.width / w))))

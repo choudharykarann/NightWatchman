@@ -9,10 +9,8 @@ from dataclasses import dataclass
 from typing import Any
 
 import cv2
-import numpy as np
-import numpy.typing as npt
 
-Frame = npt.NDArray[np.uint8]
+from .types import Frame
 
 
 @dataclass(frozen=True, slots=True)

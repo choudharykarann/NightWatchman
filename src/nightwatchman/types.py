@@ -5,7 +5,12 @@ from __future__ import annotations
 from collections import Counter, deque
 from dataclasses import dataclass, field
 
+from cv2.typing import MatLike
+
 from .geometry import Box, Point, center, foot
+
+# An image as OpenCV hands it over: an HxWx3 BGR uint8 array.
+Frame = MatLike
 
 # Classes the detector confuses frame to frame. A track may flip between
 # members of a group without being split into two tracks.

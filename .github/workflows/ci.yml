@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy
+      # Unit tests need no model and no weights: the vision model is faked and
+      # the cascade runs on synthetic frames. Asset tests skip themselves.
+      - run: uv run pytest -q
+
+  replay:
+    # Replays real footage through the real detector against the golden file.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - uses: actions/cache@v4
+        with:
+          path: |
+            models
+            data/clips
+          key: assets-${{ hashFiles('src/nightwatchman/assets.py') }}
+      - run: uv run nwm setup --clips || true  # the model check fails in CI; assets still download
+      - run: uv run pytest -q -m assets

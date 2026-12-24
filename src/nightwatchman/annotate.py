@@ -6,13 +6,10 @@ from collections.abc import Iterable, Sequence
 
 import cv2
 import numpy as np
-import numpy.typing as npt
 
 from .geometry import Box
 from .orders.schema import Zones
-from .types import Track
-
-Frame = npt.NDArray[np.uint8]
+from .types import Frame, Track
 
 AMBER = (0, 190, 255)
 CYAN = (230, 200, 60)
@@ -20,7 +17,7 @@ RED = (60, 60, 240)
 
 
 def _scale(frame: Frame) -> float:
-    return max(frame.shape[:2]) / 900.0
+    return float(max(frame.shape[:2])) / 900.0
 
 
 def draw_zones(frame: Frame, zones: Zones) -> None:

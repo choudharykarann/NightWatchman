@@ -14,15 +14,13 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 import cv2
-import numpy as np
-import numpy.typing as npt
 from pydantic import BaseModel, Field, ValidationError
 
 from .geometry import Box
 from .llm import LLM, LLMError
 from .orders.schema import Rule
+from .types import Frame
 
-Frame = npt.NDArray[np.uint8]
 Status = Literal["confirmed", "rejected", "unverified"]
 
 # Property order matters: with constrained decoding the model writes fields in

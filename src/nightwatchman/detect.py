@@ -14,7 +14,7 @@ import cv2
 import numpy as np
 import numpy.typing as npt
 
-from .types import Detection
+from .types import Detection, Frame
 
 FloatArray = npt.NDArray[np.float32]
 
@@ -35,7 +35,7 @@ COCO_CLASSES: tuple[str, ...] = (
 _STRIDES = (8, 16, 32)
 
 
-def letterbox(image: npt.NDArray[np.uint8], size: int) -> tuple[FloatArray, float]:
+def letterbox(image: Frame, size: int) -> tuple[FloatArray, float]:
     """Resize keeping aspect ratio onto a grey square canvas, top-left aligned.
 
     Returns the CHW float tensor YOLOX expects (BGR, 0-255, no normalisation)
@@ -115,7 +115,7 @@ class YoloxDetector:
         self.conf = conf
         self.nms_iou = nms_iou
 
-    def __call__(self, image: npt.NDArray[np.uint8]) -> list[Detection]:
+    def __call__(self, image: Frame) -> list[Detection]:
         tensor, ratio = letterbox(image, self._size)
         outputs: list[Any] = self._session.run(None, {self._input_name: tensor[None]})
         pred = decode_grid(outputs[0][0], self._size)

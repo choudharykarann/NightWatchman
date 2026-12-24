@@ -15,9 +15,8 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-import numpy.typing as npt
 
-Frame = npt.NDArray[np.uint8]
+from .types import Frame
 
 
 def _shrink(frame: Frame, max_width: int) -> Frame:

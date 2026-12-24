@@ -1,0 +1,22 @@
+[
+  {
+    "rule": "anyone",
+    "at": "12:00:02",
+    "trigger": "person for 1s"
+  },
+  {
+    "rule": "doorway",
+    "at": "12:00:17",
+    "trigger": "person in zone 'doorway' for 2s"
+  },
+  {
+    "rule": "three",
+    "at": "12:00:30",
+    "trigger": "3 x person for 2s"
+  },
+  {
+    "rule": "anyone",
+    "at": "12:00:32",
+    "trigger": "3 x person for 4s"
+  }
+]

@@ -175,6 +175,9 @@ def replay(
     verify: Annotated[bool, typer.Option(help="Use the vision model.")] = True,
     save: Annotated[bool, typer.Option(help="Store events for the dashboard.")] = True,
     json_out: Annotated[Path | None, typer.Option("--json", help="Write events here.")] = None,
+    render: Annotated[
+        Path | None, typer.Option(help="Also write an annotated video of the run (.mp4).")
+    ] = None,
 ) -> None:
     """Run the orders over a recorded clip. Same clip in, same events out."""
     settings = Settings.from_env()
@@ -190,10 +193,21 @@ def replay(
         start_time=_parse_at(at) or dt.datetime.now().replace(microsecond=0),
         sync=True, on_event=_print_rejected,
     )  # fmt: skip
+    renderer = None
+    if render is not None:
+        from .render import DemoRenderer
+
+        try:
+            renderer = DemoRenderer(watcher, render, fps)
+        except RuntimeError as exc:
+            raise _fail(str(exc)) from exc
+        watcher.on_frame = renderer.frame
     try:
         stats = watcher.run(open_source(str(clip), fps=fps))
     except FileNotFoundError as exc:
         raise _fail(str(exc)) from exc
+    if renderer is not None and renderer.close():
+        console.print(f"[dim]Rendered {render}.[/]")
 
     s = stats.summary()
     console.print(
@@ -254,7 +268,7 @@ def watch(
         return
     threading.Thread(target=loop, name="nwm-watch", daemon=True).start()
     api = create_app(store=store, media_dir=settings.data_dir, rules=rules, zones=zones,
-                     model=settings.model, watcher=lambda: watcher)  # fmt: skip
+                     model=settings.model, watcher=lambda: watcher, llm=llm)  # fmt: skip
     _serve(api, host, port)
 
 
@@ -271,7 +285,7 @@ def serve(
 
     store = Store(settings.data_dir / "events.db")
     api = create_app(store=store, media_dir=settings.data_dir, rules=rules, zones=zones,
-                     model=settings.model)  # fmt: skip
+                     model=settings.model, llm=settings.make_llm())  # fmt: skip
     _serve(api, host, port)
 
 

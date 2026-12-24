@@ -33,7 +33,7 @@ from .sources import Timed
 from .store import Event, Store
 from .tamper import Tamper, TamperMonitor
 from .track import Tracker
-from .types import Detection, Frame
+from .types import Detection, Frame, Track
 from .verify import Verification, Verifier
 
 log = logging.getLogger("nightwatchman")
@@ -119,6 +119,7 @@ class Watcher:
         want_live_view: bool = False,
         on_event: Callable[[Event], None] | None = None,
         tamper: bool = True,
+        on_frame: Callable[[Frame, list[Track], float], None] | None = None,
     ) -> None:
         self.source = source
         self.zones = zones
@@ -132,6 +133,7 @@ class Watcher:
         self.clip_post_s = clip_post_s
         self.want_live_view = want_live_view
         self.on_event = on_event
+        self.on_frame = on_frame
 
         self.engine = RuleEngine(rules, zones)
         self.tracker = Tracker()
@@ -198,6 +200,8 @@ class Watcher:
             ok, buf = cv2.imencode(".jpg", _fit(live_view(frame, tracks, self.zones), 960))
             if ok:
                 self.latest_jpeg = buf.tobytes()
+        if self.on_frame is not None:
+            self.on_frame(frame, tracks, t)
         self._write_finished_clips(t)
 
     def close(self, t: float) -> None:

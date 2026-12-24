@@ -31,6 +31,17 @@
         <h2>Standing orders</h2>
         <ul class="orders" id="orders"></ul>
       </div>
+
+      <div class="panel">
+        <h2>Ask the watchman</h2>
+        <form id="ask" class="ask">
+          <input id="ask-input" type="text" maxlength="300" autocomplete="off"
+                 placeholder="e.g. Did anyone come to the gate after midnight?" aria-label="Question">
+          <button type="submit">Ask</button>
+        </form>
+        <p id="ask-answer" class="ask-answer" aria-live="polite" hidden></p>
+        <ul id="ask-events" class="ask-events"></ul>
+      </div>
     </section>
 
     <section class="right panel">

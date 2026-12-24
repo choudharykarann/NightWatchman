@@ -1,0 +1,8 @@
+# Tripwires: a line across the frame, and which way something crosses it.
+# Coordinates are 0..1; `nwm grid data/clips/people-detection.mp4` shows them.
+lines:
+  hallway: [[0.5, 0.1], [0.5, 1.0]]
+
+orders:
+  - Tell me when anyone crosses the hallway line going left.
+  - Tell me when someone wearing a hat crosses the hallway line.

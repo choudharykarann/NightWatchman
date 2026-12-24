@@ -10,9 +10,11 @@ from typing import Any, Literal
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from . import __version__
+from .ask import ask as ask_log
+from .llm import LLM, LLMError
 from .orders.schema import Rule, Zones
 from .pipeline import Watcher
 from .store import Store
@@ -24,6 +26,10 @@ class Feedback(BaseModel):
     verdict: Literal["right", "wrong"] | None
 
 
+class Question(BaseModel):
+    question: str = Field(min_length=3, max_length=300)
+
+
 def create_app(
     *,
     store: Store,
@@ -32,6 +38,7 @@ def create_app(
     zones: Zones,
     model: str,
     watcher: Callable[[], Watcher | None] = lambda: None,
+    llm: LLM | None = None,
 ) -> FastAPI:
     app = FastAPI(title="Nightwatchman", version=__version__, docs_url="/api/docs")
     media_dir.mkdir(parents=True, exist_ok=True)
@@ -73,6 +80,21 @@ def create_app(
         if not store.set_feedback(event_id, body.verdict):
             raise HTTPException(404, "no such event")
         return {"id": event_id, "feedback": body.verdict}
+
+    @app.post("/api/ask")
+    def ask(body: Question) -> dict[str, Any]:
+        """Answer a question from the event log, naming the events relied on."""
+        if llm is None:
+            raise HTTPException(503, "no model configured")
+        try:
+            answer = ask_log(store, llm, body.question)
+        except LLMError as exc:
+            raise HTTPException(503, f"the model is not answering: {exc}") from exc
+        return {
+            "answer": answer.text,
+            "considered": answer.considered,
+            "events": [e.to_dict() for e in answer.events],
+        }
 
     @app.get("/live.mjpg")
     async def live_view() -> StreamingResponse:

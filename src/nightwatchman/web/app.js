@@ -253,6 +253,41 @@ $("search").addEventListener("input", (e) => {
   }, 200);
 });
 
+// Ask the watchman: answered by the server from the event log. The answer and
+// everything in it is model output, so it only ever goes in as text.
+$("ask").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const question = $("ask-input").value.trim();
+  if (question.length < 3) return;
+  const out = $("ask-answer");
+  out.hidden = false;
+  out.textContent = "Checking the log…";
+  $("ask-events").replaceChildren();
+  try {
+    const response = await fetch("/api/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question }),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || "no answer");
+    out.textContent = data.answer;
+    $("ask-events").replaceChildren(
+      ...data.events.map((event) => {
+        state.events.set(event.id, event);
+        const button = el("button", "", `${clock(event.at)}  ${headline(event)}`);
+        button.type = "button";
+        button.addEventListener("click", () => openDetail(event.id));
+        const item = el("li");
+        item.append(button);
+        return item;
+      }),
+    );
+  } catch (err) {
+    out.textContent = `Could not answer: ${err.message}`;
+  }
+});
+
 async function refreshStatus() {
   try {
     const s = await (await fetch("/api/status")).json();

@@ -86,3 +86,22 @@ def test_feedback_is_saved_cleared_and_validated(client: TestClient) -> None:
     assert client.post("/api/events/999/feedback", json={"verdict": "right"}).status_code == 404
     # A form post from another site (no JSON body) must not be able to change anything.
     assert client.post("/api/events/1/feedback", data={"verdict": "wrong"}).status_code == 422
+
+
+def test_ask_answers_from_the_log_and_cites_events(tmp_path: Path) -> None:
+    from conftest import FakeLLM
+
+    store = Store(tmp_path / "events.db")
+    store.add(Event(at="2026-01-01T23:30:00", source="cam", rule_id="r1", order_text="Fence.",
+                    kind="presence", status="confirmed", trigger="person",
+                    description="A man climbs the fence."))  # fmt: skip
+    llm = FakeLLM({"answer": "Yes, at 23:30 a man climbed the fence.", "event_ids": [1]})
+    app = create_app(store=store, media_dir=tmp_path, rules=[], zones={}, model="fake", llm=llm)
+    body = TestClient(app).post("/api/ask", json={"question": "Did anyone climb?"}).json()
+    assert body["answer"].startswith("Yes, at 23:30")
+    assert [e["id"] for e in body["events"]] == [1]
+
+
+def test_ask_without_a_model_says_so_and_rejects_oversized_questions(client: TestClient) -> None:
+    assert client.post("/api/ask", json={"question": "Anything?"}).status_code == 503
+    assert client.post("/api/ask", json={"question": "x" * 301}).status_code == 422

@@ -1,0 +1,209 @@
+"""Rule engine: turns tracks into candidate alarms ("triggers").
+
+This stage is pure geometry and timers. It is deliberately generous: its job
+is to never miss, and to hand anything plausible to the vision model, whose
+job is to say no. All state is keyed by rule and track, and all timing comes
+from the caller, so the engine is deterministic and unit-testable without video.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+from dataclasses import dataclass
+
+from .geometry import Box, expand, intersects, point_in_polygon
+from .orders.schema import Rule, Zones
+from .types import Track
+
+
+@dataclass(frozen=True)
+class Trigger:
+    rule: Rule
+    t: float
+    track_ids: tuple[int, ...]
+    boxes: tuple[Box, ...]
+    summary: str  # what the detector saw, in words, for the vision model and the log
+
+
+class RuleEngine:
+    GRACE_S = 1.0  # a track may flicker out of its condition this long without resetting
+    RETRIGGER_S = 3.0  # minimum gap between two triggers of the same rule
+    REVERIFY_S = 20.0  # a track that keeps meeting the condition is re-checked this often
+
+    def __init__(self, rules: list[Rule], zones: Zones) -> None:
+        self.rules = rules
+        self.zones = zones
+        # (rule id, track id) -> (condition first met, condition last met)
+        self._since: dict[tuple[str, int], tuple[float, float]] = {}
+        # (rule id, track id) -> (still since, anchor x, anchor y, last seen)
+        self._still: dict[tuple[str, int], tuple[float, float, float, float]] = {}
+        self._fired: dict[tuple[str, int], float] = {}
+        self._reported: set[tuple[str, int]] = set()  # already alerted on: never repeat
+        self._last_trigger: dict[str, float] = {}
+        self._cooldown_until: dict[str, float] = {}
+        self._patrol_last: dict[str, float] = {}
+        self._patrol_motion: dict[str, bool] = {}
+
+    def confirm(self, rule_id: str, t: float, track_ids: tuple[int, ...] = ()) -> None:
+        """Tell the engine an alert was sent, starting that rule's cooldown.
+
+        Cooldown starts on a *confirmed* alert, not on a trigger: a rejected
+        trigger must not silence the rule for the real intruder seconds later.
+        The tracks that were alerted on are never alerted on again by this rule.
+        """
+        rule = next((r for r in self.rules if r.id == rule_id), None)
+        if rule is not None:
+            self._cooldown_until[rule_id] = t + rule.cooldown_s
+            self._reported.update((rule_id, tid) for tid in track_ids)
+
+    def step(
+        self,
+        tracks: list[Track],
+        t: float,
+        when: dt.datetime,
+        frame_size: tuple[int, int],
+        motion: bool = True,
+    ) -> list[Trigger]:
+        triggers: list[Trigger] = []
+        for rule in self.rules:
+            if not rule.active_at(when.time()):
+                continue
+            cooling = t < self._cooldown_until.get(rule.id, 0.0)
+            if rule.kind == "patrol":
+                trigger = None if cooling else self._patrol(rule, t, motion)
+            elif cooling or t - self._last_trigger.get(rule.id, -1e9) < self.RETRIGGER_S:
+                # Not allowed to fire right now, but dwell clocks keep running so
+                # someone who arrived during the pause is not given a fresh start.
+                self._advance_timers(rule, tracks, t, frame_size)
+                trigger = None
+            elif rule.kind == "presence":
+                trigger = self._presence(rule, tracks, t, frame_size)
+            else:
+                trigger = self._unattended(rule, tracks, t, frame_size)
+            if trigger is not None:
+                self._last_trigger[rule.id] = t
+                triggers.append(trigger)
+        self._forget_stale(t)
+        return triggers
+
+    # -- helpers -------------------------------------------------------------
+
+    def _in_zone(self, rule: Rule, track: Track, frame_size: tuple[int, int]) -> bool:
+        if rule.zone is None:
+            return True
+        w, h = frame_size
+        x, y = track.anchor
+        return point_in_polygon((x / w, y / h), self.zones[rule.zone])
+
+    def _dwell(self, rule: Rule, track: Track, t: float) -> float:
+        """Update and return how long this track has continuously met the rule."""
+        key = (rule.id, track.id)
+        start, last = self._since.get(key, (t, t))
+        if t - last > self.GRACE_S:
+            start = t
+        self._since[key] = (start, t)
+        return t - start
+
+    def _eligible(self, rule: Rule, track: Track, t: float) -> bool:
+        key = (rule.id, track.id)
+        if key in self._reported:
+            return False
+        fired_at = self._fired.get(key)
+        return fired_at is None or t - fired_at >= self.REVERIFY_S
+
+    def _advance_timers(
+        self, rule: Rule, tracks: list[Track], t: float, frame_size: tuple[int, int]
+    ) -> None:
+        """Keep dwell timers running while a rule is briefly not allowed to fire."""
+        if rule.kind == "presence":
+            for track in tracks:
+                if track.label in rule.objects and self._in_zone(rule, track, frame_size):
+                    self._dwell(rule, track, t)
+        elif rule.kind == "unattended":
+            self._still_times(rule, tracks, t, frame_size)
+
+    def _presence(
+        self, rule: Rule, tracks: list[Track], t: float, frame_size: tuple[int, int]
+    ) -> Trigger | None:
+        ready: list[Track] = []
+        for track in tracks:
+            if track.label not in rule.objects or not self._in_zone(rule, track, frame_size):
+                continue
+            if self._dwell(rule, track, t) >= rule.min_seconds:
+                ready.append(track)
+        if len(ready) < rule.min_count or not any(self._eligible(rule, tr, t) for tr in ready):
+            return None
+        for track in ready:
+            self._fired[(rule.id, track.id)] = t
+
+        names = sorted({tr.label for tr in ready})
+        what = f"{len(ready)} x {'/'.join(names)}" if len(ready) > 1 else names[0]
+        where = f" in zone '{rule.zone}'" if rule.zone else ""
+        longest = max(t - self._since[(rule.id, tr.id)][0] for tr in ready)
+        summary = f"{what}{where} for {longest:.0f}s"
+        return Trigger(
+            rule, t, tuple(tr.id for tr in ready), tuple(tr.box for tr in ready), summary
+        )
+
+    def _still_times(
+        self, rule: Rule, tracks: list[Track], t: float, frame_size: tuple[int, int]
+    ) -> list[tuple[Track, float]]:
+        """For each bag in the rule, how long it has sat still with nobody near."""
+        people = [tr for tr in tracks if tr.label == "person"]
+        out: list[tuple[Track, float]] = []
+        for track in tracks:
+            if track.label not in rule.objects or not self._in_zone(rule, track, frame_size):
+                continue
+            key = (rule.id, track.id)
+            cx, cy = track.center
+            since, ax, ay, _ = self._still.get(key, (t, cx, cy, t))
+            tolerance = 0.5 * max(track.box[2] - track.box[0], track.box[3] - track.box[1])
+            moved = abs(cx - ax) > tolerance or abs(cy - ay) > tolerance
+            attended = any(intersects(expand(p.box, 1.6, 1.15), track.box) for p in people)
+            if moved or attended:
+                since, ax, ay = t, cx, cy
+            self._still[key] = (since, ax, ay, t)
+            out.append((track, t - since))
+        return out
+
+    def _unattended(
+        self, rule: Rule, tracks: list[Track], t: float, frame_size: tuple[int, int]
+    ) -> Trigger | None:
+        ready = [
+            track
+            for track, still_for in self._still_times(rule, tracks, t, frame_size)
+            if still_for >= rule.min_seconds and self._eligible(rule, track, t)
+        ]
+        if not ready:
+            return None
+        for track in ready:
+            self._fired[(rule.id, track.id)] = t
+        track = ready[0]
+        still_for = t - self._still[(rule.id, track.id)][0]
+        where = f" in zone '{rule.zone}'" if rule.zone else ""
+        summary = f"{track.label}{where} left with nobody near it for {still_for:.0f}s"
+        return Trigger(
+            rule, t, tuple(tr.id for tr in ready), tuple(tr.box for tr in ready), summary
+        )
+
+    def _patrol(self, rule: Rule, t: float, motion: bool) -> Trigger | None:
+        """Ask the vision model to look, but only if the scene changed since last time."""
+        if motion:
+            self._patrol_motion[rule.id] = True
+        last = self._patrol_last.get(rule.id)
+        due = last is None or t - last >= rule.patrol_every_s
+        if not due or not self._patrol_motion.get(rule.id, False):
+            return None
+        self._patrol_last[rule.id] = t
+        self._patrol_motion[rule.id] = False
+        return Trigger(rule, t, (), (), "routine patrol check, no detector trigger")
+
+    def _forget_stale(self, t: float) -> None:
+        """Drop state for tracks that are long gone, so memory stays bounded."""
+        horizon = max(60.0, self.REVERIFY_S * 2)
+        for key in [k for k, (_, last) in self._since.items() if t - last > horizon]:
+            del self._since[key]
+        for key2 in [k for k, v in self._still.items() if t - v[3] > horizon]:
+            del self._still[key2]
+        for key3 in [k for k, fired in self._fired.items() if t - fired > horizon * 10]:
+            del self._fired[key3]

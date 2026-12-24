@@ -161,7 +161,7 @@ Every case, with the order, the expected answer and what each stage did, is in
 ## Tests
 
 ```bash
-uv run pytest              # 65 unit tests, no model or weights needed (under a second)
+uv run pytest              # 75 unit tests, no model or weights needed (under a second)
 uv run pytest -m assets    # replays real footage against a golden file
 uv run ruff check . && uv run mypy
 ```

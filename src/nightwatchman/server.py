@@ -47,7 +47,7 @@ def create_app(
 
     @app.get("/api/events")
     def events(
-        status: str | None = Query(None, pattern="^(confirmed|rejected|unverified)$"),
+        status: str | None = Query(None, pattern="^(alert|confirmed|rejected|unverified)$"),
         q: str | None = Query(None, max_length=200),
         after: int = Query(0, ge=0),
         limit: int = Query(100, ge=1, le=500),

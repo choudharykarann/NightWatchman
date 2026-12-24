@@ -114,9 +114,12 @@ class Store:
         limit: int = 100,
     ) -> list[Event]:
         """Newest first. ``query`` is free text matched against descriptions and orders."""
-        where, params = ["e.id > ?"], [after_id]
+        where: list[str] = ["e.id > ?"]
+        params: list[int | str] = [after_id]
         join = ""
-        if status:
+        if status == "alert":  # everything the owner was told about
+            where.append("e.status != 'rejected'")
+        elif status:
             where.append("e.status = ?")
             params.append(status)
         fts = _fts_query(query) if query else ""

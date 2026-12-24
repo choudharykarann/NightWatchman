@@ -197,8 +197,9 @@ def replay(
         f"\n{s['frames']} frames, detector ran on {s['detector_runs']}, "
         f"vision model called {s['model_calls']} times "
         f"(median {int(s['verify_ms_median']) / 1000:.1f}s).\n"
-        f"[bold]{s['confirmed']} alerts[/], {s['rejected']} rejected, "
-        f"{s['unverified']} unverified, {s['patrol_clear']} patrol checks clear."
+        f"[bold]{s['confirmed'] + s['unverified']} alerts[/] "
+        f"({s['unverified']} unverified), {s['rejected']} rejected by the vision model, "
+        f"{s['patrol_clear']} patrol checks clear."
     )
     if json_out is not None:
         json_out.write_text(json.dumps([e.to_dict() for e in watcher.events], indent=2) + "\n")

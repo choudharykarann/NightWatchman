@@ -1,0 +1,7 @@
+# Standing orders for the warehouse sample clip.
+#   nwm compile examples/warehouse.yaml
+#   nwm replay data/clips/worker-zone-detection.mp4 --orders examples/warehouse.yaml
+orders:
+  - Alert me if anyone on the floor is not wearing a hard hat.
+  - Tell me when two or more workers are on the floor together.
+  - Smoke or fire anywhere, immediately.

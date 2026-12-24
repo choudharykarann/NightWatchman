@@ -1,0 +1,48 @@
+{
+  "compiler_version": 1,
+  "rules": {
+    "89f0625df4aa": {
+      "id": "alert-me-if-anyone-89f0",
+      "text": "Alert me if anyone on the floor is not wearing a hard hat.",
+      "kind": "presence",
+      "objects": [
+        "person"
+      ],
+      "zone": null,
+      "hours": null,
+      "min_seconds": 1.0,
+      "min_count": 1,
+      "question": "Is any person visible on the floor who is not wearing a hard hat?",
+      "cooldown_s": 30.0,
+      "patrol_every_s": 10.0
+    },
+    "0daa6079866d": {
+      "id": "tell-me-when-two-0daa",
+      "text": "Tell me when two or more workers are on the floor together.",
+      "kind": "presence",
+      "objects": [
+        "person"
+      ],
+      "zone": null,
+      "hours": null,
+      "min_seconds": 1.0,
+      "min_count": 2,
+      "question": "Are there two or more people visible together in the scene?",
+      "cooldown_s": 30.0,
+      "patrol_every_s": 10.0
+    },
+    "0658587ad2e7": {
+      "id": "smoke-or-fire-anywhere-0658",
+      "text": "Smoke or fire anywhere, immediately.",
+      "kind": "patrol",
+      "objects": [],
+      "zone": null,
+      "hours": null,
+      "min_seconds": 0.0,
+      "min_count": 1,
+      "question": "Is there visible fire or smoke in the scene?",
+      "cooldown_s": 30.0,
+      "patrol_every_s": 10.0
+    }
+  }
+}

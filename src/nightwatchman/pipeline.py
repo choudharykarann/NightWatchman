@@ -81,7 +81,7 @@ class _Job:
 
 @dataclass
 class _PendingClip:
-    jpegs: list[bytes]
+    frames: list[tuple[float, bytes]]
     until: float
     event_id: int | None = None
     resolved: bool = False  # verification finished; event_id None means "discard"
@@ -176,7 +176,7 @@ class Watcher:
         jpeg = self.buffer.push(frame, t)
         if jpeg is not None:
             for clip in self._clips:
-                clip.jpegs.append(jpeg)
+                clip.frames.append((t, jpeg))
 
         when = self._when(t)
         with self._lock:
@@ -307,26 +307,24 @@ class Watcher:
             if not clip.resolved or (t < clip.until and not final):
                 remaining.append(clip)
                 continue
-            if clip.event_id is None or self.media_dir is None:
-                continue  # discarded patrol check, or nowhere to write
-            name = f"clips/event-{clip.event_id}.mp4" if clip.event_id > 0 else None
-            if name is None:
-                continue
+            if clip.event_id is None or clip.event_id < 1 or self.media_dir is None:
+                continue  # discarded patrol check, unsaved event, or nowhere to write
+            name = f"clips/event-{clip.event_id}.mp4"
             target = self.media_dir / name
-            jpegs, fps = clip.jpegs, self.buffer.fps
             if self.sync:
-                self._save_clip(jpegs, target, fps, clip.event_id, name)
+                self._save_clip(clip.frames, target, clip.event_id, name)
             else:
                 threading.Thread(
-                    target=self._save_clip, args=(jpegs, target, fps, clip.event_id, name),
+                    target=self._save_clip,
+                    args=(clip.frames, target, clip.event_id, name),
                     daemon=True,
-                ).start()  # fmt: skip
+                ).start()
         self._clips = remaining
 
     def _save_clip(
-        self, jpegs: list[bytes], target: Path, fps: float, event_id: int, name: str
+        self, frames: list[tuple[float, bytes]], target: Path, event_id: int, name: str
     ) -> None:
-        if write_clip(jpegs, target, fps) and self.store is not None:
+        if write_clip(frames, target) and self.store is not None:
             self.store.set_clip(event_id, name)
 
 

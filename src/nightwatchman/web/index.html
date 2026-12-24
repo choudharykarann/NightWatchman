@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nightwatchman</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="lantern" aria-hidden="true"></span>
+      <h1>Nightwatchman</h1>
+    </div>
+    <div class="status" id="status"><span class="dot"></span><span id="status-text">Connecting…</span></div>
+    <div class="tally" id="tally"></div>
+  </header>
+
+  <main class="layout">
+    <section class="left">
+      <div class="panel view" id="view">
+        <img id="live" alt="Live camera view with tracked objects outlined" hidden>
+        <div class="empty" id="no-live">
+          <p class="empty-title">No camera attached</p>
+          <p>Showing stored events. Start a live watch with <code>nwm watch 0</code>.</p>
+        </div>
+      </div>
+      <div class="funnel" id="funnel" hidden></div>
+
+      <div class="panel">
+        <h2>Standing orders</h2>
+        <ul class="orders" id="orders"></ul>
+      </div>
+    </section>
+
+    <section class="right panel">
+      <div class="feed-head">
+        <div class="tabs" role="tablist">
+          <button role="tab" class="tab active" data-status="alert">Alerts <span id="n-confirmed"></span></button>
+          <button role="tab" class="tab" data-status="rejected">Rejected <span id="n-rejected"></span></button>
+          <button role="tab" class="tab" data-status="">All</button>
+        </div>
+        <input id="search" type="search" placeholder="Search what the cameras saw, e.g. red jacket" autocomplete="off">
+      </div>
+      <ol class="feed" id="feed"></ol>
+      <p class="empty feed-empty" id="feed-empty" hidden></p>
+    </section>
+  </main>
+
+  <dialog id="detail">
+    <form method="dialog"><button class="close" aria-label="Close">×</button></form>
+    <div id="detail-body"></div>
+  </dialog>
+
+  <script src="/static/app.js" type="module"></script>
+</body>
+</html>

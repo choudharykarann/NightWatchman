@@ -38,14 +38,38 @@ def _parse(text: str) -> dict[str, Any]:
     return data
 
 
+# Qwen3-style "thinking" models reason at length before answering and cannot be
+# told not to. For a verifier that is seconds of latency per alarm, and on the
+# small models that run on a laptop the reasoning often never terminates.
+# Starting the assistant's turn with an empty think block skips that phase.
+_EMPTY_THINK = "<think>\n\n</think>\n\n"
+
+
 class OllamaLLM:
     """A local model served by Ollama. Nothing leaves the machine."""
 
     def __init__(
-        self, model: str, host: str = "http://127.0.0.1:11434", timeout: float = 180.0
+        self,
+        model: str,
+        host: str = "http://127.0.0.1:11434",
+        timeout: float = 120.0,
+        *,
+        allow_thinking: bool = False,
+        client: httpx.Client | None = None,
     ) -> None:
         self.model = model
-        self._client = httpx.Client(base_url=host.rstrip("/"), timeout=timeout)
+        self.allow_thinking = allow_thinking
+        self._client = client or httpx.Client(base_url=host.rstrip("/"), timeout=timeout)
+        self._thinks: bool | None = None  # learnt from the server on first use
+
+    def _is_thinking_model(self) -> bool:
+        if self._thinks is None:
+            try:
+                shown = self._client.post("/api/show", json={"model": self.model}).json()
+                self._thinks = "thinking" in shown.get("capabilities", [])
+            except (httpx.HTTPError, ValueError):
+                self._thinks = False
+        return self._thinks
 
     def ask(
         self, prompt: str, schema: dict[str, Any], images: Sequence[bytes] = ()
@@ -53,14 +77,17 @@ class OllamaLLM:
         message: dict[str, Any] = {"role": "user", "content": prompt}
         if images:
             message["images"] = [base64.b64encode(img).decode("ascii") for img in images]
+        messages = [message]
+        if not self.allow_thinking and self._is_thinking_model():
+            messages.append({"role": "assistant", "content": _EMPTY_THINK})
         body = {
             "model": self.model,
-            "messages": [message],
+            "messages": messages,
             "format": schema,  # constrained decoding: output always fits the schema
             "stream": False,
-            "think": False,
             "keep_alive": "30m",
-            "options": {"temperature": 0, "seed": 7, "num_ctx": 8192},
+            # num_predict bounds a runaway generation; answers here are ~100 tokens.
+            "options": {"temperature": 0, "seed": 7, "num_ctx": 8192, "num_predict": 800},
         }
         try:
             response = self._client.post("/api/chat", json=body)

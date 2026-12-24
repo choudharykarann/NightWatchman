@@ -17,3 +17,6 @@ data/clips/
 data/recordings/
 
 .DS_Store
+
+# local editor/agent config
+.claude/

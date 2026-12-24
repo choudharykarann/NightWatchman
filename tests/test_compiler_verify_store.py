@@ -187,6 +187,7 @@ def test_store_roundtrip_filter_and_counts(tmp_path: Path) -> None:
     assert [e.id for e in store.list()] == [2, 1]  # newest first
     assert [e.id for e in store.list(status="rejected")] == [2]
     assert [e.id for e in store.list(after_id=1)] == [2]
+    assert [e.id for e in store.list(status="alert")] == [1]  # confirmed + unverified
     assert store.counts() == {"confirmed": 1, "rejected": 1, "unverified": 0}
     got = store.get(1)
     assert got is not None and got.boxes == [[1.0, 2.0, 3.0, 4.0]]
@@ -206,3 +207,43 @@ def test_search_matches_stems_prefixes_and_survives_odd_input(tmp_path: Path) ->
     assert store.list(query="helicopter") == []
     assert len(store.list(query='"); DROP TABLE events; --')) == 0  # quoted, not executed
     assert len(store.list(query="   ")) == 2  # empty query means no filter
+
+
+# -- ollama backend ------------------------------------------------------------
+
+
+def _ollama(capabilities: list[str], **kw: object):  # type: ignore[no-untyped-def]
+    import httpx
+
+    from nightwatchman.llm import OllamaLLM
+
+    sent: list[dict] = []  # type: ignore[type-arg]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/show":
+            return httpx.Response(200, json={"capabilities": capabilities})
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={"message": {"content": '{"ok": true}'}})
+
+    client = httpx.Client(base_url="http://test", transport=httpx.MockTransport(handler))
+    return OllamaLLM("m", client=client, **kw), sent  # type: ignore[arg-type]
+
+
+def test_thinking_models_get_an_empty_think_block_prefilled() -> None:
+    llm, sent = _ollama(["completion", "vision", "thinking"])
+    assert llm.ask("hi", {"type": "object"}, [b"jpeg"]) == {"ok": True}
+    roles = [m["role"] for m in sent[0]["messages"]]
+    assert roles == ["user", "assistant"]
+    assert sent[0]["messages"][1]["content"].startswith("<think>")
+    assert sent[0]["messages"][0]["images"] == ["anBlZw=="]  # base64 of b"jpeg"
+    assert sent[0]["format"] == {"type": "object"}
+
+
+def test_ordinary_models_and_opt_in_thinking_are_left_alone() -> None:
+    llm, sent = _ollama(["completion", "vision"])
+    llm.ask("hi", {"type": "object"})
+    assert [m["role"] for m in sent[0]["messages"]] == ["user"]
+
+    llm, sent = _ollama(["thinking"], allow_thinking=True)
+    llm.ask("hi", {"type": "object"})
+    assert [m["role"] for m in sent[0]["messages"]] == ["user"]

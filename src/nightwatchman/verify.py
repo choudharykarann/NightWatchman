@@ -49,9 +49,10 @@ What the automatic detector reported: {summary}
 Question to answer from the frames: {question}
 
 Fill in, in this order:
-- description: one plain sentence saying what is happening in the frames. Mention
-  visible details such as clothing, colours, objects and where in the frame. Do
-  not guess who anyone is.
+- description: ONE short sentence, at most 25 words, telling the owner what is
+  happening, the way a guard would say it on the radio. Include what matters:
+  who or what, clothing or colour, where. Do not mention frames, outlines, the
+  camera or the detector. Do not guess who anyone is.
 - reason: one short sentence explaining your verdict.
 - verdict: "confirm" if the answer to the question is clearly YES and the owner
   should be alerted now; "reject" if it is NO or the frames do not clearly show it.
@@ -98,9 +99,10 @@ def outline(frame: Frame, boxes: Sequence[Box]) -> Frame:
 
 
 class Verifier:
-    def __init__(self, llm: LLM, *, max_side: int = 768) -> None:
+    def __init__(self, llm: LLM, *, max_side: int = 768, context_side: int = 448) -> None:
         self.llm = llm
-        self.max_side = max_side
+        self.max_side = max_side  # the trigger frame: full detail
+        self.context_side = context_side  # earlier frames: enough to show motion
 
     def verify(
         self, rule: Rule, summary: str, frames: Sequence[Frame], boxes: Sequence[Box] = ()
@@ -113,7 +115,9 @@ class Verifier:
         """
         if not frames:
             raise ValueError("verify() needs at least one frame")
-        images = [encode_jpeg(f, self.max_side) for f in frames[:-1]]
+        # Image tokens dominate latency and grow with pixel count, so only the
+        # trigger frame is sent at full size; earlier frames are context.
+        images = [encode_jpeg(f, self.context_side) for f in frames[:-1]]
         images.append(encode_jpeg(outline(frames[-1], boxes), self.max_side))
         if len(images) == 1:
             note = "You are shown one frame."

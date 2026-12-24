@@ -1,0 +1,158 @@
+# Eval cases: (clip, order, expected).
+#
+# `expect` answers one question: would a person watching this clip want an
+# alert for this order? Labels were written by hand from sampled frames of
+# each clip BEFORE the system was run on them, and are not edited afterwards
+# to make results look better. Where the system disagrees with a label it is
+# reported as wrong.
+#
+# Clips are fetched by `nwm setup --clips` (sources and licences in README).
+# This is a small smoke benchmark, not a statistically meaningful one.
+
+cases:
+  # --- warehouse floor: every worker wears a hard hat and a hi-vis vest -----
+  - id: hardhat-missing
+    clip: data/clips/worker-zone-detection.mp4
+    order: Alert me if anyone on the floor is not wearing a hard hat.
+    expect: false
+    note: All workers wear yellow hard hats throughout.
+  - id: hivis-worker
+    clip: data/clips/worker-zone-detection.mp4
+    order: Alert me when a worker in a high-visibility vest walks onto the floor.
+    expect: true
+  - id: worker-lying-down
+    clip: data/clips/worker-zone-detection.mp4
+    order: Alert me if someone is lying on the ground.
+    expect: false
+
+  # --- empty room that people walk through --------------------------------
+  - id: room-entered
+    clip: data/clips/people-detection.mp4
+    order: Alert me if anyone enters the room.
+    expect: true
+  - id: room-hat
+    clip: data/clips/people-detection.mp4
+    order: Alert me if someone wearing a hat comes in.
+    expect: true
+    note: A man in a straw hat at about 29s, another in a cap at about 45s.
+  - id: room-ladder
+    clip: data/clips/people-detection.mp4
+    order: Alert me if someone is carrying a ladder.
+    expect: false
+  - id: room-three-people
+    clip: data/clips/people-detection.mp4
+    order: Alert me if three or more people are in the room together.
+    expect: true
+    note: Three people cross together at about 29s.
+
+  # --- car park from above: a walker, a white car, a cyclist ---------------
+  - id: carpark-cyclist
+    clip: data/clips/person-bicycle-car-detection.mp4
+    order: Alert me if someone rides a bicycle through the car park.
+    expect: true
+  - id: carpark-red-car
+    clip: data/clips/person-bicycle-car-detection.mp4
+    order: Alert me if a red car drives in.
+    expect: false
+    note: The only car is white.
+  - id: carpark-white-car
+    clip: data/clips/person-bicycle-car-detection.mp4
+    order: Alert me if a white car drives in.
+    expect: true
+  - id: carpark-dog
+    clip: data/clips/person-bicycle-car-detection.mp4
+    order: Alert me if someone is walking a dog.
+    expect: false
+
+  # --- crockery shop aisle with shoppers -----------------------------------
+  - id: shop-crowd
+    clip: data/clips/store-aisle-detection.mp4
+    order: Alert me if more than three people are in the aisle at once.
+    expect: true
+    note: Five shoppers visible at about 33s.
+  - id: shop-fallen
+    clip: data/clips/store-aisle-detection.mp4
+    order: Alert me if a customer has fallen on the floor.
+    expect: false
+  - id: shop-helmet
+    clip: data/clips/store-aisle-detection.mp4
+    order: Alert me if someone is wearing a motorcycle helmet inside the shop.
+    expect: false
+
+  # --- people stepping up to a small table, one at a time -------------------
+  - id: table-climb
+    clip: data/clips/one-by-one-person-detection.mp4
+    order: Alert me if someone climbs onto the table.
+    expect: false
+  - id: table-visitor
+    clip: data/clips/one-by-one-person-detection.mp4
+    order: Alert me if anyone stands at the table.
+    expect: true
+
+  # --- road from above: cars only -------------------------------------------
+  - id: road-vehicle
+    clip: data/clips/car-detection.mp4
+    order: Alert me if any vehicle drives through.
+    expect: true
+  - id: road-pedestrian
+    clip: data/clips/car-detection.mp4
+    order: Alert me if a person walks through the car park.
+    expect: false
+    note: No people appear. Neither stage should react.
+
+  # --- classroom: seated students, one man walks in ------------------------
+  - id: class-standing
+    clip: data/clips/classroom.mp4
+    order: Alert me if anyone is standing up while the others are seated.
+    expect: true
+  - id: class-fight
+    clip: data/clips/classroom.mp4
+    order: Alert me if people are fighting.
+    expect: false
+
+  # --- three bottles on a table; a hand removes one --------------------------
+  - id: bottle-taken
+    clip: data/clips/bottle-detection.mp4
+    order: Alert me if someone takes a bottle off the table.
+    expect: true
+
+  # --- people walk up to the camera and pause --------------------------------
+  - id: entrance-group
+    clip: data/clips/face-demographics-walking-and-pause.mp4
+    order: Alert me if three or more people are standing together.
+    expect: true
+    note: Three people stand side by side at about 64s.
+  - id: entrance-mask
+    clip: data/clips/face-demographics-walking-and-pause.mp4
+    order: Alert me if someone is wearing a mask over their face.
+    expect: false
+
+  # --- busy outdoor path -------------------------------------------------------
+  - id: path-lying
+    clip: data/clips/vtest.avi
+    order: Alert me if someone is lying on the grass.
+    expect: false
+    note: Litter on the grass is sometimes detected as a bird; nobody lies down.
+
+  # --- patrol orders: nothing for a class detector to trigger on -------------
+  - id: fire-real
+    clip: data/clips/house-fire-jlagran.webm
+    order: Smoke or fire anywhere, immediately.
+    expect: true
+  - id: fire-shop
+    clip: data/clips/store-aisle-detection.mp4
+    order: Smoke or fire anywhere, immediately.
+    expect: false
+  - id: fire-classroom
+    clip: data/clips/classroom.mp4
+    order: Smoke or fire anywhere, immediately.
+    expect: false
+  - id: fire-room
+    clip: data/clips/people-detection.mp4
+    order: Smoke or fire anywhere, immediately.
+    expect: false
+  - id: fire-warehouse
+    clip: data/clips/worker-zone-detection.mp4
+    order: Smoke or fire anywhere, immediately.
+    expect: false
+    note: Orange vests and yellow hats are the obvious trap here.

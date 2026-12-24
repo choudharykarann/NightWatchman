@@ -21,7 +21,7 @@ class Notifier(Protocol):
 def headline(event: Event) -> str:
     text = event.description or event.trigger
     if event.status == "unverified":
-        return f"UNVERIFIED (model unavailable): {event.trigger}"
+        return f"UNVERIFIED: {event.trigger} ({event.reason})"
     return text
 
 

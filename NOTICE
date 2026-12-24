@@ -1,0 +1,8 @@
+Nightwatchman
+Copyright 2026 Karan Choudhary
+
+Licensed under the Apache License, Version 2.0.
+
+This project downloads and runs, but does not redistribute:
+  YOLOX object detector weights, Copyright Megvii Inc., Apache License 2.0
+  https://github.com/Megvii-BaseDetection/YOLOX

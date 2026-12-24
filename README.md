@@ -1,5 +1,8 @@
 # Nightwatchman
 
+[![CI](https://github.com/choudharykarann/NightWatchman/actions/workflows/ci.yml/badge.svg)](https://github.com/choudharykarann/NightWatchman/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
 **A night watchman for your cameras. It learns what normal looks like on each
 one, takes orders in plain English, and has a vision model check every alarm
 before it reaches you.**
@@ -141,6 +144,8 @@ Needs Python 3.11 to 3.13, [uv](https://docs.astral.sh/uv/) and
 thumbnail but no video clip).
 
 ```bash
+git clone https://github.com/choudharykarann/NightWatchman.git
+cd NightWatchman
 uv sync
 ollama pull qwen3-vl:4b          # 3.3 GB vision model, runs locally
 uv run nwm setup --clips         # detector weights (35 MB) + sample clips (95 MB)
@@ -443,6 +448,13 @@ policy yet. The full list, including what has not been tested, is in
 
 There is deliberately no face recognition and no emotion, age, gender or
 ethnicity inference. See [the privacy position](DESIGN.md#privacy-position).
+
+## Contributing
+
+Bug reports, new senses and eval cases are welcome: see
+[CONTRIBUTING.md](CONTRIBUTING.md). Security reports go through
+[SECURITY.md](SECURITY.md). Changes by version are in
+[CHANGELOG.md](CHANGELOG.md).
 
 ## Credits
 

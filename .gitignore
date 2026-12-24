@@ -1,0 +1,19 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+dist/
+*.egg-info/
+
+# runtime state: events database, clips, thumbnails
+.nwm/
+
+# fetched by `nwm setup`, never committed
+models/*.onnx
+data/clips/
+data/recordings/
+
+.DS_Store

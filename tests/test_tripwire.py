@@ -117,3 +117,18 @@ def test_crossing_is_not_offered_without_a_line_and_bad_lines_are_refused(tmp_pa
     )
     with pytest.raises(OrdersError, match="unknown line"):
         load_rules(path)
+
+
+def test_verifier_is_told_the_crossing_itself_is_already_settled() -> None:
+    import numpy as np
+    from conftest import CONFIRM
+
+    from nightwatchman.verify import Verifier
+
+    frame = np.zeros((120, 160, 3), dtype=np.uint8)
+    llm = FakeLLM(CONFIRM)
+    Verifier(llm, second_look=False).verify(crossing_rule(), "person crossed", [frame], [])
+    assert "already established that the subject crossed the line" in llm.calls[0][0]
+    llm = FakeLLM(CONFIRM)
+    Verifier(llm, second_look=False).verify(make_rule(), "person for 2s", [frame], [])
+    assert "already established" not in llm.calls[0][0]  # presence prompt is unchanged

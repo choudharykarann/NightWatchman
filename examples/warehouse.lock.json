@@ -9,6 +9,8 @@
         "person"
       ],
       "zone": null,
+      "line": null,
+      "direction": "any",
       "hours": null,
       "min_seconds": 1.0,
       "min_count": 1,
@@ -24,6 +26,8 @@
         "person"
       ],
       "zone": null,
+      "line": null,
+      "direction": "any",
       "hours": null,
       "min_seconds": 1.0,
       "min_count": 2,
@@ -37,6 +41,8 @@
       "kind": "patrol",
       "objects": [],
       "zone": null,
+      "line": null,
+      "direction": "any",
       "hours": null,
       "min_seconds": 0.0,
       "min_count": 1,

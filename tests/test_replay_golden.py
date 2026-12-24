@@ -77,3 +77,23 @@ def test_detector_finds_the_pedestrians(assets: Path) -> None:
     for d in people:
         x1, y1, x2, y2 = d.box
         assert 0 <= x1 < x2 <= w and 0 <= y1 < y2 <= h  # boxes are in image pixels
+
+
+@pytest.mark.assets
+def test_hallway_tripwire_fires_on_real_footage_with_the_committed_lock(assets: Path) -> None:
+    """The example's compiled rules, the real detector and tracker, no vision model."""
+    from nightwatchman.orders import load_rules
+
+    rules, zones = load_rules(assets / "examples/hallway.yaml", None)
+    assert [(r.kind, r.line, r.direction) for r in rules] == [
+        ("crossing", "hallway", "left"),
+        ("crossing", "hallway", "any"),
+    ]
+    watcher = Watcher(source="hallway", rules=rules, zones=zones, verifier=None, tamper=False,
+                      detector=YoloxDetector(assets / "models/yolox_s.onnx"),
+                      start_time=NOON)  # fmt: skip
+    watcher.run(open_source(str(assets / "data/clips/people-detection.mp4"), fps=8.0))
+    seen = [(e.at[11:], e.trigger) for e in watcher.events]
+    assert ("12:00:03", "person crossed line 'hallway' heading up") in seen
+    assert ("12:00:16", "person crossed line 'hallway' heading left") in seen
+    assert not any("heading right" in trigger for _, trigger in seen)

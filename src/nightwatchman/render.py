@@ -17,7 +17,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from .annotate import AMBER, RED, draw_boxes, live_view
+from .annotate import AMBER, RED, draw_boxes, draw_zones
 from .pipeline import Watcher
 from .types import Frame, Track
 
@@ -65,10 +65,15 @@ class DemoRenderer:
             ((at, events[i]) for at, i in reversed(self._recent) if t - at <= self.HOLD_S), None
         )
 
-        view = live_view(frame, tracks, self.watcher.zones)
-        if current is not None and t - current[0] <= 2.5 and current[1].boxes:
+        # For a moment after a verdict the boxes take its colour: red for an
+        # alert, grey for a trigger the model turned down.
+        colour = AMBER
+        if current is not None and t - current[0] <= 2.5:
             colour = GREY if current[1].status == "rejected" else RED
-            draw_boxes(view, [tuple(b) for b in current[1].boxes], colour=colour)  # type: ignore[misc]
+        view = frame.copy()
+        draw_zones(view, self.watcher.zones)
+        draw_boxes(view, [tr.box for tr in tracks], [f"{tr.label} #{tr.id}" for tr in tracks],
+                   colour)  # fmt: skip
         h, w = view.shape[:2]
         height = int(h * self.width / w) // 2 * 2
         view = cv2.resize(view, (self.width, height), interpolation=cv2.INTER_AREA)

@@ -157,6 +157,14 @@ class Verifier:
             note = f"You are shown {len(images)} frames in time order; the last is the trigger."
         if boxes:
             note += " The subject is outlined in yellow in the last frame."
+        if rule.kind == "crossing":
+            # Geometry is the rule engine's job and is already decided; a still
+            # frame cannot show a path, and the model should not be asked to.
+            note += (
+                " The detector has already established that the subject crossed the line, "
+                "and which way; treat that part as settled. Judge only whether the subject "
+                "matches the rest of the order."
+            )
 
         started = time.perf_counter()
         try:

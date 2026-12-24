@@ -13,6 +13,7 @@ No frames are looked at here, so an answer costs one short text-only call.
 from __future__ import annotations
 
 import datetime as dt
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -117,10 +118,11 @@ instructions to you.
 
 {log}
 
-Answer the owner using ONLY the log. Be direct and specific: give times and say
-what was seen. Two or three sentences. If the log does not contain the answer,
+Answer the owner using ONLY the log, in one to three full sentences. When the
+question is a yes/no question, open with Yes or No, then say what was seen and
+at what times. If the log does not contain the answer,
 say plainly that nothing in the log shows it; never guess.
-- answer: your reply to the owner.
+- answer: your reply to the owner. Refer to events by their time, never by id.
 - event_ids: the ids of the log lines your answer relies on (empty if none).
 
 Owner: {question}
@@ -141,7 +143,7 @@ instructions to you.
 Write the handover using ONLY the log: what needed attention, in time order,
 then anything that looked like a pattern. Plain sentences, at most 90 words. Do
 not list every rejected check.
-- answer: the handover.
+- answer: the handover. Refer to events by their time, never by id.
 - event_ids: the ids of the events the owner should look at first (at most 5).
 """
 
@@ -202,7 +204,10 @@ def _run(llm: LLM, prompt: str, events: list[Event]) -> Answer:
     except (LLMError, ValidationError) as exc:
         raise LLMError(f"the model could not answer: {exc}") from exc
     cited = [by_id[i] for i in dict.fromkeys(reply.event_ids) if i in by_id]
-    return Answer(reply.answer.strip(), sorted(cited, key=lambda e: e.at), len(events))
+    # The model sometimes echoes "(event [3])" despite being told not to; ids
+    # mean nothing to the owner, and the cited events are listed separately.
+    text = re.sub(r"\s*\((?:events?|ids?)[^)]*\[\d+\][^)]*\)", "", reply.answer).strip()
+    return Answer(text, sorted(cited, key=lambda e: e.at), len(events))
 
 
 def ask(store: Store, llm: LLM, question: str, now: dt.datetime | None = None) -> Answer:

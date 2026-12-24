@@ -1,0 +1,39 @@
+{
+  "compiler_version": 2,
+  "rules": {
+    "1c487d1335b9": {
+      "id": "tell-me-when-anyone-1c48",
+      "text": "Tell me when anyone crosses the hallway line going left.",
+      "kind": "crossing",
+      "objects": [
+        "person"
+      ],
+      "zone": null,
+      "line": "hallway",
+      "direction": "left",
+      "hours": null,
+      "min_seconds": 0.0,
+      "min_count": 1,
+      "question": "Is a person crossing the marked hallway line going left?",
+      "cooldown_s": 30.0,
+      "patrol_every_s": 10.0
+    },
+    "6215aa13a15c": {
+      "id": "tell-me-when-someone-6215",
+      "text": "Tell me when someone wearing a hat crosses the hallway line.",
+      "kind": "crossing",
+      "objects": [
+        "person"
+      ],
+      "zone": null,
+      "line": "hallway",
+      "direction": "any",
+      "hours": null,
+      "min_seconds": 0.0,
+      "min_count": 1,
+      "question": "Is there a person wearing a hat crossing the marked hallway line?",
+      "cooldown_s": 30.0,
+      "patrol_every_s": 10.0
+    }
+  }
+}

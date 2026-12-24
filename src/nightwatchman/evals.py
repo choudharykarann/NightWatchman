@@ -204,6 +204,7 @@ def to_markdown(result: dict[str, Any]) -> str:
             f"| {s['precision']:.2f} | {s['recall']:.2f} |"
         )
 
+    has_patrol = any(o["kind"] == "patrol" for o in result["outcomes"])
     lines = [
         f"Model: `{result['model']}`. Cases: {result['cases']}. "
         f"Vision-model calls: {result['model_calls']} over {result['frames']} frames. "
@@ -214,7 +215,7 @@ def to_markdown(result: dict[str, Any]) -> str:
         row("Detector + rules only", result["baseline"]),
         row("Verifier, single look", result["first_look"]),
         row("Verifier, with second look", result["verified"]),
-        row("Patrol orders (fire/smoke)", result["patrol"]),
+        *([row("Patrol orders (fire/smoke)", result["patrol"])] if has_patrol else []),
         "",
         "| Case | Order | Expected | Detector | First look | Final | Result |",
         "|---|---|---|---|---|---|---|",

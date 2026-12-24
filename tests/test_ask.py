@@ -59,10 +59,10 @@ def test_log_marks_rejected_checks_as_no_alert(store: Store) -> None:
 
 
 def test_answer_cites_only_events_that_were_in_the_log(store: Store) -> None:
-    llm = FakeLLM({"answer": "Yes, at 23:10 a man in a red jacket climbed the fence.",
+    llm = FakeLLM({"answer": "Yes, at 23:10 (event [1]) a man in a red jacket climbed the fence.",
                    "event_ids": [1, 1, 999]})  # fmt: skip
     answer = ask(store, llm, "Did anyone climb the fence?", NOW)
-    assert answer.text.startswith("Yes, at 23:10")
+    assert answer.text == "Yes, at 23:10 a man in a red jacket climbed the fence."
     assert [e.id for e in answer.events] == [1]  # the invented id 999 is dropped
     prompt, images = llm.calls[0]
     assert images == 0 and "Owner: Did anyone climb the fence?" in prompt

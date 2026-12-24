@@ -141,18 +141,73 @@ weights are downloaded by checksum from the publisher's release, not committed.
 detector is one class behind a `Protocol`, so swapping in RF-DETR or D-FINE
 (both Apache-2.0) is a contained change.
 
-## 10. A tracker without a Kalman filter
+## 10. A tracker with a motion model, measured against the one it replaced
 
-The tracker is two-pass IoU association in the style of ByteTrack: confident
-detections are matched first, then leftover tracks may claim low-confidence
-ones, which keeps identity through partial occlusion. Identity matters here
-because dwell timers and "already alerted" state hang off the track id.
+Identity matters more here than in most trackers, because dwell timers and
+"already alerted" state hang off the track id. A person who gets a new id
+behind a pillar restarts the clock and can raise the same alarm twice.
 
-There is no motion model. At 8 fps with walking-speed subjects, consecutive
-boxes overlap enough for IoU alone. It will lose fast objects close to the
-camera and people who cross behind each other. That is a known limit, and the
-rule engine is tolerant of it: a new id costs one extra model call, not a
-missed event.
+The first version matched boxes by overlap alone, in two passes in the style of
+ByteTrack (confident detections first, then leftover tracks may claim weak
+ones). It was replaced, not because Kalman filters are standard, but because
+`nwm bench` showed where overlap alone loses identity:
+
+| Scenario | Overlap only | With motion model |
+|---|---|---|
+| Hidden for one second while walking | 2 ids | 1 id |
+| Two people cross paths | 3.9 ids, 1.8 swaps | 2 ids, 0 swaps |
+| Busy path (`vtest.avi`), same detections | 59 tracks | 32 tracks |
+
+Two details did most of the work:
+
+- **Prediction uses elapsed time, not frame count.** The motion gate skips
+  still frames and live sources drop frames under load, so "one step per frame"
+  would be wrong most of the time.
+- **A contested detection steers nobody.** When two tracks both overlap one
+  detection, two objects are being seen as one box. That box is a blend, so it
+  keeps a track alive but does not correct either track's velocity. Without
+  this the crossing case still swapped ids 1.2 times on average.
+
+*Still true:* there are no appearance features, so two similar people who stop
+together and leave in swapped directions can swap ids. And an object moving
+more than about half its width per frame never gets a track at all, because
+its first two boxes do not overlap and there is no velocity yet to predict
+from. The scenarios are synthetic because only there is the true identity
+known; the clip row has no ground truth.
+
+## 10b. Tripwires: geometry decides, the model is told so
+
+A crossing is the track's anchor point (feet, for a person) moving from one
+side of a line to the other between two frames. Direction comes from the
+tracker's velocity estimate, because a single frame-to-frame step is mostly
+detector jitter.
+
+A still frame cannot show a path, so the vision model is not asked to confirm
+the crossing. For these rules its prompt says the crossing is already
+established and asks only about the rest of the order ("wearing a hat"). On
+the hallway example it confirmed "going left" for the two people who did and
+rejected "wearing a hat" for people without one.
+
+A crossing that happens while the rule may not fire (inside the gap after
+another trigger) is held for up to ten seconds instead of being lost.
+
+## 10c. Tamper detection compares a camera with itself
+
+Covered, blurred and moved are detected from contrast, sharpness and a 32x18
+layout thumbnail. Each is compared with that camera's own slowly adapting
+normal, never with a fixed threshold, which is what lets the same code watch a
+bright office and a dark yard. Slow change moves the normal with it. A
+condition has to hold for 1.5 to 4 seconds, and after an alarm the current
+view becomes the new normal, so one incident is one alarm.
+
+It deliberately uses no model: it is the one check that has to work when the
+camera is blind. Measured on the sample clips: no false alarm in 14 minutes,
+33 of 33 simulated tamperings caught, 30 labelled correctly.
+
+*Limits:* those clips are short and well lit. The closest call was a car
+filling the frame, where the layout match briefly went negative; a vehicle
+that parks against the lens for four seconds would be reported as "moved".
+Real tampering was simulated, not filmed.
 
 ## 11. Time comes from the caller
 
@@ -189,6 +244,32 @@ Search text is tokenised and quoted before it reaches SQLite's FTS engine. The
 verifier's output is parsed against a schema and can only ever become a
 sentence and a yes/no: it has no tools and cannot act.
 
+## 15. The log is the memory: ask, report, feedback
+
+Every look the model takes leaves a sentence, including the looks that end in
+a rejection. Three features are built on that log and none of them re-watches
+video.
+
+- **Ask** retrieves events by word match plus the most recent, then has the
+  model answer from those lines only. The answer schema restricts cited ids to
+  ids that were in the prompt, and anything else is dropped, so an answer can
+  always be checked against clips. Log lines are passed as data with an
+  instruction to treat them as such; they were written by a model looking at a
+  scene, which makes them untrusted.
+- **Report** is the same call over one shift, with the counts computed without
+  the model so the numbers are never the model's.
+- **Feedback** stores the owner's judgement of a verdict. Exported, each
+  reviewed event is an eval case carrying the exact rule that ran. This is how
+  the eval set is meant to grow: from real mistakes on the owner's own cameras
+  instead of from clips chosen by the author.
+
+*Limits:* ask only knows about flagged moments; "was anyone here at all" is
+answered by the triggers of whatever orders were running. A feedback case
+replays the few seconds around the trigger, so an order needing minutes of
+dwell will not trigger again on its own clip. The endpoints that change state
+accept JSON only, which a cross-site form cannot send, but there is still no
+login.
+
 ## Privacy position
 
 - Runs locally by default. Frames go to a model on the same machine.
@@ -202,6 +283,8 @@ sentence and a yes/no: it has no tools and cannot act.
 Stated plainly, because a reviewer will find them anyway:
 
 - **One camera per process.** No multi-camera scheduling yet.
+- **The eval predates the tracker change.** The 29-case results are from the
+  `v0.1.0` tag and have not been rerun on the motion-model tracker.
 - **Text in the scene can influence the verifier.** Someone holding a sign that
   says "nothing to see here" is an untested attack. The model has no tools, so
   the worst case is a wrong verdict, and rejected alarms stay visible.
@@ -221,8 +304,9 @@ Stated plainly, because a reviewer will find them anyway:
 
 ## Roadmap
 
-1. A Rust ingest daemon (RTSP decode, motion gate, shared-memory ring buffer)
-   once there is a multi-camera benchmark that justifies it.
+1. Several cameras in one process, sharing the detector and one verifier queue
+   with a priority order, then a Rust ingest daemon (RTSP decode, motion gate,
+   shared-memory ring buffer) if a multi-camera benchmark justifies it.
 2. An open-vocabulary detector, so orders are not limited to COCO classes at
    the trigger stage.
 3. Results on public datasets (UCF-Crime, RWF-2000, D-Fire).

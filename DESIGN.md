@@ -270,6 +270,81 @@ dwell will not trigger again on its own clip. The endpoints that change state
 accept JSON only, which a cross-site form cannot send, but there is still no
 login.
 
+## 16. Senses: events are plug-ins, and the compiler reads the registry
+
+The detector's vocabulary is fixed at eighty classes of object. Every request
+beyond that used to mean one of two things: a patrol order (the vision model
+looks every ten seconds whether or not anything happened) or a new `kind` wired
+through the schema, the compiler prompt, the engine and the verifier. Tripwires
+were added that way and touched six files.
+
+A sense is the third option. It is a class with an `update(view)` method that
+returns signals, plus four strings: what it watches for, how owners say it, an
+example order, and what to tell the verifier. Three things read the registry
+instead of being edited:
+
+- **The compiler.** The list of senses in the prompt, their worked examples
+  and the `sense` enum in the JSON schema are all generated. A sense that is
+  not installed cannot be named by the model, because it is not in the enum.
+- **The watch loop.** It instantiates the senses that the loaded rules name and
+  no others, so an unused sense costs nothing per frame.
+- **The verifier.** Each sense states what it measured and what fools it, and
+  that goes into the prompt, so the model is not asked to re-derive a speed
+  from still frames or to trust a colour sensor.
+
+The rule engine does not know what a fall is. It sees a signal with a subject
+and applies what it applies to everything: zone, hours, hold time, one check
+per subject, cooldown on a confirmed alert. A subject is a track id, or for
+something with no track (a flame) a number made from the part of the frame it
+is in, so "already checked this" works the same for both.
+
+Choices inside the built-ins that were forced by measurements:
+
+- **`fall` measures how fast the head came down, not only the change of
+  shape.** Lying down slowly passes through the same shapes; the first version
+  called a 4.5-second lie-down a fall.
+- **`fall` reconnects identities.** A tall box and a wide box barely overlap,
+  so the tracker often gives a falling person a new id half way down. A lying
+  person with no history is matched to a standing track that has just ended
+  within a body height of them.
+- **`flame` needs a hot core and a centre that stays put.** Colour and flicker
+  alone fired on the warehouse clip's orange vests.
+- **`running` uses body heights per second and net displacement**, so distance
+  from the camera and a jittering box both cancel.
+
+*What did not work:* a fight sense. Share of changed pixels around two people
+is high for anyone walking. Optical flow with the pair's median motion removed
+was better, but synthetic chaotic motion scored 0.20 to 0.28 body heights per
+second and real pairs walking reached 0.29 sustained, so there is no threshold
+to set. It needs either pose keypoints or a learned clip classifier, wrapped as
+a sense, and footage of real fights to measure it on.
+
+*Limits:* senses assume a fixed camera. `fall` and `running` have not seen a
+real positive. `fall` depends on the detector still seeing a person who is
+lying down, which is where class detectors are weakest. The compiler's new
+prompt has only been exercised with a stand-in model.
+
+## 17. The model's answers are recorded
+
+Replays are deterministic up to the model: same frames, same triggers, same
+prompts, same image bytes. `RecordedLLM` wraps any backend, hashes the model
+name, prompt, schema and images into a key, and appends each new answer to a
+JSON-lines file. A later run with the same inputs never reaches the model.
+
+This exists because the eval took 35 minutes on a fanless laptop and every
+change to an unrelated part of the system meant paying that again. It also
+makes the results reproducible by someone with no GPU and no model: with the
+recording committed, `nwm eval --offline` re-derives the table and fails loudly
+on any question it has not seen, which is itself a signal that a prompt or a
+frame changed.
+
+Failures are never recorded, so an outage cannot be replayed as a verdict. A
+replayed verification reports the model's original duration. A changed prompt
+or a different model is a different key, so stale answers cannot leak across.
+
+*Limit:* live cameras never repeat a frame, so this helps development, evals
+and demos, not a running watch.
+
 ## Privacy position
 
 - Runs locally by default. Frames go to a model on the same machine.
@@ -283,6 +358,8 @@ login.
 Stated plainly, because a reviewer will find them anyway:
 
 - **One camera per process.** No multi-camera scheduling yet.
+- **Senses assume a fixed camera**, and `fall` and `running` are tested on
+  synthetic positives only. There is no fight sense (section 16).
 - **The eval predates the tracker change.** The 29-case results are from the
   `v0.1.0` tag and have not been rerun on the motion-model tracker.
 - **Text in the scene can influence the verifier.** Someone holding a sign that
@@ -309,6 +386,8 @@ Stated plainly, because a reviewer will find them anyway:
    shared-memory ring buffer) if a multi-camera benchmark justifies it.
 2. An open-vocabulary detector, so orders are not limited to COCO classes at
    the trigger stage.
-3. Results on public datasets (UCF-Crime, RWF-2000, D-Fire).
+3. Results on public datasets (UCF-Crime, RWF-2000, D-Fire), and with them a
+   fight sense built on pose keypoints or a clip classifier, and real falls
+   and runners to measure `fall` and `running` on.
 4. A non-thinking model variant and a model bake-off in the eval.
 5. Opt-in face matching against people the owner enrols, and retention rules.

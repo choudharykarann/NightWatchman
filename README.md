@@ -36,7 +36,10 @@ times, and kept each refusal with its reason so you can check its work.
   twice before it alerts.
 - **Zones, tripwires and dwell times**: "at the gate for 20 seconds", "crosses
   the door line going left".
-- **Patrol** for what no detector has a class for: fire, smoke, an open door.
+- **Senses**: plug-in detectors for events instead of objects. Falls, flames
+  and running are built in; a new one is a single class, and the English
+  compiler learns it the moment it is registered.
+- **Patrol** for what no detector has a class for: smoke, an open door.
 - **Tamper detection**: a covered, smeared or turned camera raises its own
   alarm, with no model involved.
 - **Ask your cameras**: "Was anyone on the floor without a hard hat?" is
@@ -136,6 +139,85 @@ tripwire the rule engine decides the crossing and its direction from the
 track's path; the vision model is only asked about what geometry cannot see,
 such as the hat.
 
+## Senses: detectors for events, as plug-ins
+
+A class detector knows things: person, car, bag. Most of what people want to
+be told about is an event: someone fell, something is burning, someone ran.
+Each of those is a **sense**: a small piece of signal processing over what the
+cascade already has (tracks and pixels), which only decides when the vision
+model should look.
+
+| Sense | What it measures | Needs |
+|---|---|---|
+| `fall` | A person's outline goes from upright to lying down, the head drops by a third of their height within 1.5 s, and they stay down | person tracks |
+| `flame` | A fire-coloured area with a yellow-white core that keeps changing shape without moving away | pixels only |
+| `running` | A person covering more than 1.6 of their own heights per second, measured over 0.8 s | person tracks |
+
+A sense is one class. This is a complete one:
+
+```python
+from nightwatchman.senses import Sense, Signal, View, register
+
+
+@register
+class Crowding(Sense):
+    name = "crowding"
+    watches_for = "more people in view than the room is meant to hold"
+    phrases = ("too crowded", "overcrowding", "too many people")
+    example = ("Tell me if it gets too crowded.", "Are there more than ten people here?")
+    objects = ("person",)
+    verifier_note = "A counter saw more than ten person outlines at once."
+
+    def update(self, view: View) -> list[Signal]:
+        people = [t for t in view.tracks if t.label == "person"]
+        if len(people) <= 10:
+            return []
+        return [
+            Signal(
+                self.name,
+                view.t,
+                f"{len(people)} people in view",
+                tuple(t.box for t in people),
+                tuple(t.id for t in people),
+            )
+        ]
+```
+
+Nothing else changes. The compiler's prompt and its JSON schema are generated
+from the registry, so "tell me if it gets too crowded" can now compile to
+`crowding`. The watch loop runs a sense only while some order uses it. The
+vision model is told what the sense measured and what it tends to mistake.
+Zones, hours, hold times, cooldowns, clips, feedback and `ask` all apply
+without the sense knowing they exist. Another package can ship a sense through
+the `nightwatchman.senses` entry point, and `nwm senses` lists what is
+installed.
+
+Measured on the sample clips, with no vision model involved:
+
+- **Ten fixed-camera clips (11 minutes): no signal from any of the three.**
+  That includes the warehouse clip, where orange vests and yellow hard hats
+  are the colour of fire, and people passing close to each other.
+- **The real house fire: `flame` signals 2.9 s in.** In the recorded eval the
+  fire *patrol* order spent 24 vision-model calls on the four clips with no
+  fire, to say "nothing" each time. `flame` raised nothing on those clips, so
+  it would have spent none.
+- **That same house-fire clip is hand-held news footage, and on it `fall`
+  and `running` misfire** (71 and 7 signal frames). Senses assume a camera
+  that does not move.
+
+What is not tested: `fall` and `running` have only seen synthetic positives
+(outlines moved the way the event moves, through the real tracker), because no
+sample clip contains a real fall or a runner. Compiling an English order to a
+sense is tested with a stand-in model and has not been run with the real one;
+[`examples/senses.yaml`](examples/senses.yaml) uses explicit rules and needs
+no model. `flame` sees flames, not smoke.
+
+A fight sense was built twice (share of pixels changing around two people,
+then optical flow with the pair's common motion removed) and is not included:
+neither measure separated a struggle from two people walking. Fights are still
+covered the slower way, as "two or more people" with the vision model judging
+each time.
+
 ## Ask your cameras
 
 ![The dashboard answering a question from the event log](docs/dashboard.jpg)
@@ -178,6 +260,24 @@ Open any alert or rejected alarm in the dashboard and mark it right or wrong.
 order, the exact rule that ran, and now the correct answer. `nwm eval` replays
 them, so a prompt or model change that brings an old mistake back is caught
 before it reaches a camera. It also reports precision on what you checked.
+
+## Model answers are recorded
+
+A replay over recorded footage asks the vision model exactly the same
+questions every time. So every answer is saved, keyed by the model, the
+prompt and the image bytes, and the next run reads it back:
+
+```text
+$ nwm eval --offline        # never calls the model; fails on a question it has not seen
+$ nwm replay CLIP -o ORDERS # asks only what it has not asked before
+$ nwm replay ... --fresh    # ask again anyway
+```
+
+A replayed verdict reports the time the model originally took, not zero. The
+recording for the eval lives next to the cases, so once it is committed the
+results table can be re-derived on a machine with no model at all. The
+published `v0.1.0` numbers were measured before this existed, so they have no
+recording yet.
 
 ## Tracking
 
@@ -254,14 +354,15 @@ Every case, with the order, the expected answer and what each stage did, is in
 | `nwm ask "QUESTION"` | Answer a question from the event log, citing events |
 | `nwm report` | Write the handover for the last shift |
 | `nwm feedback` | Export the events you marked right or wrong as eval cases |
-| `nwm eval` | Score the system on the labelled cases in `evals/cases.yaml` |
+| `nwm senses` | List the installed senses |
+| `nwm eval` | Score the system on the labelled cases in `evals/cases.yaml`; `--offline` uses recorded answers only |
 | `nwm bench [CLIP]` | Measure tracker identity and per-stage speed |
 
 ## Tests
 
 ```bash
-uv run pytest              # 110 unit tests, no model or weights needed (about two seconds)
-uv run pytest -m assets    # real footage: golden replay, tamper false alarms
+uv run pytest              # 137 unit tests, no model or weights needed (about two seconds)
+uv run pytest -m assets    # real footage: golden replay, tamper, senses
 uv run ruff check . && uv run mypy
 ```
 
@@ -275,7 +376,9 @@ order fires, it fails.
 Single camera per process. COCO classes at the trigger stage. A rejection
 takes 2 to 5 seconds on a laptop; a confirmed alert takes two looks, which took
 between 4 and 20 seconds in the runs here depending on how hot the laptop was.
-An object moving more than half its own width per frame is not tracked. No dashboard login and no retention
+An object moving more than half its own width per frame is not tracked.
+Senses assume a fixed camera, and two of the three have not seen a real
+positive. No dashboard login and no retention
 policy yet. The full list, including what has not been tested, is in
 [DESIGN.md](DESIGN.md#known-limits).
 

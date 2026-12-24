@@ -1,6 +1,6 @@
 [project]
 name = "nightwatchman"
-version = "0.2.0"
+version = "0.3.0"
 description = "A night watchman for your cameras: brief it in plain English, and a vision model checks every alarm before it reaches you."
 readme = "README.md"
 requires-python = ">=3.11,<3.14"

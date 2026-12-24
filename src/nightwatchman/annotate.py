@@ -1,0 +1,66 @@
+"""Drawing helpers for the live view and event thumbnails."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Sequence
+
+import cv2
+import numpy as np
+import numpy.typing as npt
+
+from .geometry import Box
+from .orders.schema import Zones
+from .types import Track
+
+Frame = npt.NDArray[np.uint8]
+
+AMBER = (0, 190, 255)
+CYAN = (230, 200, 60)
+RED = (60, 60, 240)
+
+
+def _scale(frame: Frame) -> float:
+    return max(frame.shape[:2]) / 900.0
+
+
+def draw_zones(frame: Frame, zones: Zones) -> None:
+    h, w = frame.shape[:2]
+    s = _scale(frame)
+    for name, polygon in zones.items():
+        pts = np.array([(int(x * w), int(y * h)) for x, y in polygon], dtype=np.int32)
+        cv2.polylines(frame, [pts], isClosed=True, color=CYAN, thickness=max(1, round(2 * s)))
+        x, y = pts.min(axis=0)
+        cv2.putText(frame, name, (int(x) + 6, int(y) + int(22 * s)), cv2.FONT_HERSHEY_SIMPLEX,
+                    0.6 * s, CYAN, max(1, round(2 * s)), cv2.LINE_AA)  # fmt: skip
+
+
+def draw_boxes(
+    frame: Frame,
+    boxes: Iterable[Box],
+    labels: Sequence[str] = (),
+    colour: tuple[int, int, int] = AMBER,
+) -> None:
+    s = _scale(frame)
+    for i, (x1, y1, x2, y2) in enumerate(boxes):
+        cv2.rectangle(frame, (int(x1), int(y1)), (int(x2), int(y2)), colour, max(2, round(2 * s)))
+        if i < len(labels):
+            cv2.putText(frame, labels[i], (int(x1), max(14, int(y1) - 6)),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.55 * s, colour, max(1, round(2 * s)),
+                        cv2.LINE_AA)  # fmt: skip
+
+
+def live_view(frame: Frame, tracks: Sequence[Track], zones: Zones) -> Frame:
+    out = frame.copy()
+    draw_zones(out, zones)
+    draw_boxes(out, [t.box for t in tracks], [f"{t.label} #{t.id}" for t in tracks])
+    return out
+
+
+def thumbnail(frame: Frame, boxes: Sequence[Box], zones: Zones, width: int = 640) -> Frame:
+    out = frame.copy()
+    draw_zones(out, zones)
+    draw_boxes(out, boxes, colour=RED)
+    h, w = out.shape[:2]
+    if w > width:
+        out = cv2.resize(out, (width, int(h * width / w)), interpolation=cv2.INTER_AREA)
+    return out

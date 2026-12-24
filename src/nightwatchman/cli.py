@@ -1,0 +1,298 @@
+"""``nwm``: the command-line entry point."""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import logging
+import shutil
+import threading
+from pathlib import Path
+from typing import Annotated
+
+import typer
+from rich.console import Console
+from rich.table import Table
+
+from . import __version__
+from .alerts import ConsoleNotifier, Notifier, TelegramNotifier, WebhookNotifier
+from .assets import CLIPS, DETECTOR, fetch
+from .config import Settings
+from .llm import LLM, OllamaLLM
+from .orders import OrdersError, Rule, load_rules
+from .pipeline import Watcher
+from .sources import is_live, open_source
+from .store import Event, Store
+
+app = typer.Typer(
+    help="Nightwatchman: brief your cameras in plain English.",
+    no_args_is_help=True,
+    add_completion=False,
+)
+console = Console()
+
+OrdersOpt = Annotated[Path, typer.Option("--orders", "-o", help="Orders file (.yaml or .txt).")]
+
+
+def _fail(message: str) -> typer.Exit:
+    console.print(f"[bold red]error:[/] {message}")
+    return typer.Exit(1)
+
+
+def _rules_table(rules: list[Rule]) -> Table:
+    table = Table(show_lines=True, title="Compiled standing orders")
+    for column in ("Order", "Kind", "Watches for", "Where / when", "Verifier is asked"):
+        table.add_column(column, overflow="fold")
+    for r in rules:
+        if r.kind == "patrol":
+            watches = f"scene, every {r.patrol_every_s:g}s"
+        else:
+            count = f"{r.min_count}+ " if r.min_count > 1 else ""
+            watches = f"{count}{', '.join(r.objects)} for {r.min_seconds:g}s"
+        where = r.zone or "anywhere"
+        if r.hours:
+            where += f"\n{r.hours.start:%H:%M}-{r.hours.end:%H:%M}"
+        table.add_row(r.text, r.kind, watches, where, r.question)
+    return table
+
+
+def _load(orders: Path, settings: Settings, llm: LLM | None) -> tuple[list[Rule], dict]:  # type: ignore[type-arg]
+    try:
+        return load_rules(orders, llm)
+    except OrdersError as exc:
+        raise _fail(str(exc)) from exc
+
+
+def _notifiers(settings: Settings, quiet: bool) -> list[Notifier]:
+    out: list[Notifier] = []
+    if settings.telegram_token and settings.telegram_chat_id:
+        out.append(TelegramNotifier(settings.telegram_token, settings.telegram_chat_id))
+    if settings.webhook_url:
+        out.append(WebhookNotifier(settings.webhook_url))
+    if not quiet:
+        out.append(ConsoleNotifier(console))
+    return out
+
+
+def _detector(settings: Settings):  # type: ignore[no-untyped-def]
+    from .detect import YoloxDetector
+
+    try:
+        return YoloxDetector(settings.detector_path)
+    except FileNotFoundError as exc:
+        raise _fail(str(exc)) from exc
+
+
+def _print_rejected(event: Event) -> None:
+    if event.status == "rejected":
+        console.print(
+            f"[dim]rejected {event.at[11:19]}  {event.trigger} -> {event.description} "
+            f"({event.reason})[/]"
+        )
+
+
+def _parse_at(at: str | None) -> dt.datetime | None:
+    if at is None:
+        return None
+    try:
+        clock = dt.time.fromisoformat(at)
+    except ValueError as exc:
+        raise _fail(f"--at expects HH:MM, got {at!r}") from exc
+    return dt.datetime.combine(dt.date.today(), clock)
+
+
+@app.command()
+def setup(
+    clips: Annotated[bool, typer.Option(help="Also fetch the sample clips (about 95 MB).")] = False,
+) -> None:
+    """Download the detector weights and check the vision model is ready."""
+    settings = Settings.from_env()
+    path, fetched = fetch(DETECTOR, settings.detector_path.parent)
+    console.print(f"detector   {path}  [{'downloaded' if fetched else 'already present'}]")
+    if clips:
+        for clip in CLIPS:
+            path, fetched = fetch(clip, Path("data/clips"))
+            console.print(f"clip       {path}  [{clip.licence}; {clip.credit}]")
+    doctor()
+
+
+@app.command()
+def doctor() -> None:
+    """Check that everything a watch needs is in place."""
+    settings = Settings.from_env()
+    ok = True
+
+    def line(name: str, good: bool, detail: str) -> None:
+        nonlocal ok
+        ok = ok and good
+        mark = "[green]ok[/]  " if good else "[red]FAIL[/]"
+        console.print(f"{mark} {name:<10} {detail}")
+
+    line("detector", settings.detector_path.exists(), str(settings.detector_path))
+    llm = settings.make_llm()
+    if isinstance(llm, OllamaLLM):
+        up = llm.available()
+        hint = "" if up else f"  (run `ollama serve`, then `ollama pull {settings.model}`)"
+        line("model", up, f"{settings.model} via Ollama{hint}")
+    else:
+        line("model", True, f"{settings.model} via {settings.openai_base_url} (not probed)")
+    has_ffmpeg = shutil.which("ffmpeg") is not None
+    console.print(
+        f"{'[green]ok[/]  ' if has_ffmpeg else '[yellow]warn[/]'} {'ffmpeg':<10} "
+        f"{'found' if has_ffmpeg else 'missing: events keep a thumbnail but no video clip'}"
+    )
+    telegram = bool(settings.telegram_token and settings.telegram_chat_id)
+    console.print(f"[dim]info[/] {'telegram':<10} {'configured' if telegram else 'not configured'}")
+    if not ok:
+        raise typer.Exit(1)
+
+
+@app.command("compile")
+def compile_cmd(
+    orders: Annotated[Path, typer.Argument(help="Orders file (.yaml or .txt).")],
+    force: Annotated[bool, typer.Option(help="Recompile even if the lock file is fresh.")] = False,
+) -> None:
+    """Turn English orders into rules, show them, and write the lock file."""
+    settings = Settings.from_env()
+    try:
+        rules, _ = load_rules(orders, settings.make_llm(), force=force)
+    except OrdersError as exc:
+        raise _fail(str(exc)) from exc
+    console.print(_rules_table(rules))
+    console.print(f"[dim]Wrote {orders.with_suffix('.lock.json')}. Review it; the watch loop "
+                  "runs exactly these rules.[/]")  # fmt: skip
+
+
+@app.command()
+def replay(
+    clip: Annotated[Path, typer.Argument(help="A recorded video file.")],
+    orders: OrdersOpt = Path("orders.yaml"),
+    at: Annotated[str | None, typer.Option(help="Pretend the clip starts at HH:MM.")] = None,
+    fps: Annotated[float, typer.Option(help="Frames per second to analyse.")] = 8.0,
+    verify: Annotated[bool, typer.Option(help="Use the vision model.")] = True,
+    save: Annotated[bool, typer.Option(help="Store events for the dashboard.")] = True,
+    json_out: Annotated[Path | None, typer.Option("--json", help="Write events here.")] = None,
+) -> None:
+    """Run the orders over a recorded clip. Same clip in, same events out."""
+    settings = Settings.from_env()
+    llm = settings.make_llm() if verify else None
+    rules, zones = _load(orders, settings, llm)
+    from .verify import Verifier
+
+    store = Store(settings.data_dir / "events.db") if save else None
+    watcher = Watcher(
+        source=clip.name, rules=rules, zones=zones, detector=_detector(settings),
+        verifier=Verifier(llm) if llm else None, store=store,
+        notifiers=[ConsoleNotifier(console)], media_dir=settings.data_dir if save else None,
+        start_time=_parse_at(at) or dt.datetime.now().replace(microsecond=0),
+        sync=True, on_event=_print_rejected,
+    )  # fmt: skip
+    try:
+        stats = watcher.run(open_source(str(clip), fps=fps))
+    except FileNotFoundError as exc:
+        raise _fail(str(exc)) from exc
+
+    s = stats.summary()
+    console.print(
+        f"\n{s['frames']} frames, detector ran on {s['detector_runs']}, "
+        f"vision model called {s['model_calls']} times "
+        f"(median {int(s['verify_ms_median']) / 1000:.1f}s).\n"
+        f"[bold]{s['confirmed']} alerts[/], {s['rejected']} rejected, "
+        f"{s['unverified']} unverified, {s['patrol_clear']} patrol checks clear."
+    )
+    if json_out is not None:
+        json_out.write_text(json.dumps([e.to_dict() for e in watcher.events], indent=2) + "\n")
+    if save:
+        console.print("[dim]Saved. Browse with `nwm serve`.[/]")
+
+
+def _serve(app_obj, host: str, port: int) -> None:  # type: ignore[no-untyped-def]
+    import uvicorn
+
+    console.print(f"Dashboard: [bold]http://{host}:{port}[/]")
+    uvicorn.run(app_obj, host=host, port=port, log_level="warning")
+
+
+@app.command()
+def watch(
+    source: Annotated[str, typer.Argument(help='Webcam index ("0"), RTSP URL, or video file.')],
+    orders: OrdersOpt = Path("orders.yaml"),
+    fps: Annotated[float, typer.Option(help="Frames per second to analyse.")] = 8.0,
+    port: Annotated[int, typer.Option(help="Dashboard port.")] = 8000,
+    host: Annotated[str, typer.Option(help="Dashboard bind address.")] = "127.0.0.1",
+    serve: Annotated[bool, typer.Option(help="Run the dashboard alongside.")] = True,
+) -> None:
+    """Watch a camera live and alert on violated orders."""
+    settings = Settings.from_env()
+    llm = settings.make_llm()
+    rules, zones = _load(orders, settings, llm)
+    console.print(_rules_table(rules))
+    from .server import create_app
+    from .verify import Verifier
+
+    store = Store(settings.data_dir / "events.db")
+    watcher = Watcher(
+        source=source if is_live(source) else Path(source).name,
+        rules=rules, zones=zones, detector=_detector(settings), verifier=Verifier(llm),
+        store=store, notifiers=_notifiers(settings, quiet=False), media_dir=settings.data_dir,
+        sync=False, want_live_view=serve, on_event=_print_rejected,
+    )  # fmt: skip
+
+    def loop() -> None:
+        try:
+            watcher.run(open_source(source, fps=fps, realtime=True))
+        except (ConnectionError, FileNotFoundError) as exc:
+            console.print(f"[bold red]error:[/] {exc}")
+        console.print("[dim]Source ended.[/]")
+
+    if not serve:
+        loop()
+        return
+    threading.Thread(target=loop, name="nwm-watch", daemon=True).start()
+    api = create_app(store=store, media_dir=settings.data_dir, rules=rules, zones=zones,
+                     model=settings.model, watcher=lambda: watcher)  # fmt: skip
+    _serve(api, host, port)
+
+
+@app.command()
+def serve(
+    orders: OrdersOpt = Path("orders.yaml"),
+    port: Annotated[int, typer.Option(help="Dashboard port.")] = 8000,
+    host: Annotated[str, typer.Option(help="Dashboard bind address.")] = "127.0.0.1",
+) -> None:
+    """Browse stored events without a camera attached."""
+    settings = Settings.from_env()
+    rules, zones = load_rules(orders, None) if orders.exists() else ([], {})
+    from .server import create_app
+
+    store = Store(settings.data_dir / "events.db")
+    api = create_app(store=store, media_dir=settings.data_dir, rules=rules, zones=zones,
+                     model=settings.model)  # fmt: skip
+    _serve(api, host, port)
+
+
+@app.command("eval")
+def eval_cmd(
+    manifest: Annotated[Path, typer.Argument(help="Eval cases file.")] = Path("evals/cases.yaml"),
+    out: Annotated[Path, typer.Option(help="Where to write results.")] = Path("evals/results"),
+) -> None:
+    """Measure false alarms with and without the vision verifier."""
+    from .evals import run_eval, to_markdown
+
+    settings = Settings.from_env()
+    result = run_eval(manifest, _detector(settings), settings.make_llm())
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "latest.json").write_text(json.dumps(result, indent=2) + "\n")
+    markdown = to_markdown(result)
+    (out / "latest.md").write_text(markdown)
+    console.print(markdown)
+
+
+@app.callback(invoke_without_command=True)
+def main(
+    version: Annotated[bool, typer.Option("--version", help="Show version and exit.")] = False,
+) -> None:
+    logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
+    if version:
+        console.print(f"nightwatchman {__version__}")
+        raise typer.Exit()

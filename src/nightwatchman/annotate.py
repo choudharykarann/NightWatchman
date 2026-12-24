@@ -61,3 +61,21 @@ def thumbnail(frame: Frame, boxes: Sequence[Box], zones: Zones, width: int = 640
     if w > width:
         out = cv2.resize(out, (width, int(h * width / w)), interpolation=cv2.INTER_AREA)
     return out
+
+
+def coordinate_grid(frame: Frame, step: float = 0.1) -> Frame:
+    """Overlay a labelled 0..1 grid, for reading zone coordinates off a frame."""
+    out = frame.copy()
+    h, w = out.shape[:2]
+    s = _scale(out)
+    n = round(1 / step)
+    for i in range(1, n):
+        x, y = int(w * i / n), int(h * i / n)
+        cv2.line(out, (x, 0), (x, h), CYAN, 1, cv2.LINE_AA)
+        cv2.line(out, (0, y), (w, y), CYAN, 1, cv2.LINE_AA)
+        label = f"{i / n:.1f}"
+        cv2.putText(out, label, (x + 4, int(18 * s)), cv2.FONT_HERSHEY_SIMPLEX, 0.5 * s, AMBER,
+                    max(1, round(2 * s)), cv2.LINE_AA)  # fmt: skip
+        cv2.putText(out, label, (4, y - 4), cv2.FONT_HERSHEY_SIMPLEX, 0.5 * s, AMBER,
+                    max(1, round(2 * s)), cv2.LINE_AA)  # fmt: skip
+    return out

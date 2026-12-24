@@ -94,6 +94,9 @@ orders:
     rule: {kind: presence, objects: [dog], question: "Is there a dog?"}
 ```
 
+To find zone corners, `nwm grid 0` saves a frame with a labelled coordinate
+grid.
+
 `nwm compile` prints what each order became and writes `orders.lock.json`:
 
 | Order | Kind | Watches for | Verifier is asked |
@@ -112,6 +115,7 @@ RESULTS_PLACEHOLDER
 |---|---|
 | `nwm setup [--clips]` | Download detector weights (and sample clips), check the model |
 | `nwm doctor` | Check detector, model, ffmpeg and alert channels |
+| `nwm grid SOURCE` | Save a frame with a 0..1 coordinate grid, for writing zones |
 | `nwm compile ORDERS` | Compile English orders, show the rules, write the lock file |
 | `nwm replay CLIP -o ORDERS` | Run orders over a recording, deterministically |
 | `nwm watch SOURCE -o ORDERS` | Watch a webcam, RTSP stream or file live, with the dashboard |

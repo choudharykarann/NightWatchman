@@ -272,6 +272,34 @@ def serve(
     _serve(api, host, port)
 
 
+@app.command()
+def grid(
+    source: Annotated[str, typer.Argument(help='Webcam index ("0"), RTSP URL, or video file.')],
+    out: Annotated[Path, typer.Option(help="Where to save the image.")] = Path("zone-grid.jpg"),
+    at: Annotated[float, typer.Option(help="Seconds into the source to grab.")] = 1.0,
+) -> None:
+    """Save a frame with a coordinate grid, to read zone corners off it."""
+    import cv2
+
+    from .annotate import coordinate_grid
+
+    frame = None
+    try:
+        for item in open_source(source, fps=4.0):
+            frame = item.frame
+            if item.t >= at:
+                break
+    except (ConnectionError, FileNotFoundError) as exc:
+        raise _fail(str(exc)) from exc
+    if frame is None:
+        raise _fail(f"No frames read from {source}")
+    cv2.imwrite(str(out), coordinate_grid(frame))
+    console.print(
+        f"Saved {out}. Read the corners of your zone off the grid as \\[x, y] pairs "
+        "and put them under `zones:` in the orders file."
+    )
+
+
 @app.command("eval")
 def eval_cmd(
     manifest: Annotated[Path, typer.Argument(help="Eval cases file.")] = Path("evals/cases.yaml"),

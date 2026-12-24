@@ -300,6 +300,43 @@ def grid(
     )
 
 
+@app.command()
+def bench(
+    clip: Annotated[Path | None, typer.Argument(help="Also measure on this clip.")] = None,
+    fps: Annotated[float, typer.Option(help="Frames per second to analyse.")] = 8.0,
+) -> None:
+    """Measure tracker identity on known scenarios, and stage speed on a clip."""
+    from .bench import clip_tracks, compare_trackers
+
+    table = Table(title="Tracker identity, synthetic scenarios with known truth (20 seeds)")
+    for column in ("Scenario", "Tracker", "Objects", "Ids given", "Id swaps", "Tracked"):
+        table.add_column(column)
+    for name, result in compare_trackers().items():
+        for label, r in result.items():
+            table.add_row(name, label.replace("_", " "), f"{r['objects']:g}", f"{r['ids']:.1f}",
+                          f"{r['swaps']:.1f}", f"{r['tracked']:.0%}")  # fmt: skip
+    console.print(table)
+    if clip is None:
+        return
+    settings = Settings.from_env()
+    try:
+        m = clip_tracks(open_source(str(clip), fps=fps), _detector(settings))
+    except FileNotFoundError as exc:
+        raise _fail(str(exc)) from exc
+    console.print(
+        f"\n{clip.name}: {m['frames']} frames. Median per frame on this machine: "
+        f"motion gate {m['motion_gate_ms']} ms, detector {m['detector_ms']} ms, "
+        f"tracker {m['tracker_ms']} ms."
+    )
+    for label in ("iou_only", "motion_model"):
+        console.print(
+            f"  {label.replace('_', ' '):<13} {m[label]['person_tracks']} person tracks, "
+            f"median {m[label]['median_seconds']} s each"
+        )
+    console.print("[dim]No ground truth on a clip: fewer, longer tracks from the same "
+                  "detections means less fragmentation, not proof of correctness.[/]")  # fmt: skip
+
+
 @app.command("eval")
 def eval_cmd(
     manifest: Annotated[Path, typer.Argument(help="Eval cases file.")] = Path("evals/cases.yaml"),

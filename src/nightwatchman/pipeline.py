@@ -30,7 +30,7 @@ from .orders.schema import Rule, Zones
 from .rules import RuleEngine, Trigger
 from .sources import Timed
 from .store import Event, Store
-from .track import IouTracker
+from .track import Tracker
 from .types import Detection, Frame
 from .verify import Verification, Verifier
 
@@ -127,7 +127,7 @@ class Watcher:
         self.on_event = on_event
 
         self.engine = RuleEngine(rules, zones)
-        self.tracker = IouTracker()
+        self.tracker = Tracker()
         self.gate = MotionGate()
         self.buffer = FrameBuffer()
         self.stats = Stats()

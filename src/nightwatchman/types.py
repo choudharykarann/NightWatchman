@@ -46,6 +46,7 @@ class Track:
     last_seen: float
     hits: int = 1
     labels: Counter[str] = field(default_factory=Counter)
+    velocity: tuple[float, float] = (0.0, 0.0)  # pixels per second, from the motion model
     # (time, centre x, centre y), newest last
     path: deque[tuple[float, float, float]] = field(default_factory=lambda: deque(maxlen=900))
 

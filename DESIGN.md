@@ -324,6 +324,57 @@ real positive. `fall` depends on the detector still seeing a person who is
 lying down, which is where class detectors are weakest. The compiler's new
 prompt has only been exercised with a stand-in model.
 
+## 16b. Unusual: a sense with a memory
+
+Every other order names what to look for. `unusual` does not; it is the part
+of a watchman's job that cannot be written as a rule. It was built as a sense,
+which is the test of that design: no other file knows it exists.
+
+**The model is a table of counts.** Per camera and per kind of object, over a
+12 by 8 grid of the frame: how many tracks came near each cell, how many moved
+through it, in which of eight directions; each track's usual top speed in body
+heights per second and its longest time standing still; how many tracks were
+seen in each hour of the day. A track is counted once per cell however long it
+stays, because a hundred seconds of one person is one observation, not a
+hundred.
+
+**One question, one unit.** For each thing a live track is doing: what share
+of earlier tracks did the same? The estimate is the rule of succession,
+`(k + 1) / (n + 2)`. Surprise is its negative logarithm, and a track is
+reported when its surprise has held for 1.5 seconds above the alarm level.
+Because every reason is a share of past tracks, a place, a direction, a speed
+and an hour can be compared directly and the rarest one is the reason given.
+
+**Why not an autoencoder or an isolation forest.** They would need training
+data and tuning per camera, give a score nobody can read, and hide the amount
+of evidence behind it. Counts say exactly why: "0 of 160 seen before came
+here". With too little evidence the formula cannot produce a small share at
+all, so the warm-up is a property of the arithmetic, not a setting.
+
+**Calibration against the scene.** A track crosses many cells, so on a varied
+scene most tracks do *something* rare. Before a track is learned, the largest
+surprise it sustained is recorded against the habits as they stood without it.
+The alarm level is the larger of ln(100) and the 99th percentile of those
+records. That is the same idea as a conformal threshold: if tomorrow looks
+like yesterday, about one track in a hundred is reported, whatever the scene.
+
+**Learning happens when a track leaves,** so nothing is compared with itself,
+and every track is learned, reported or not. That is deliberate: it is how the
+side door stops being news once people use it. The cost is that something bad
+which keeps happening also becomes normal; a standing order is the tool for
+things that must always be reported.
+
+**A live watch remembers; a replay does not.** Habits are saved per camera
+when a watch ends and restored when it starts. Replays are given no memory, so
+replaying a clip twice gives the same triggers.
+
+*Limits.* Simulation supplies the ground truth; real validation needs a camera
+left running for days and has not been done. Habits are per grid cell, so a
+camera that is moved has to learn again (tamper detection will say it moved,
+but nothing resets the habits yet). Identity is the tracker's: a person who
+gets a new id half way is learned as two tracks. Hours need three calendar
+days before they count, and there is no notion of weekdays.
+
 ## 17. The model's answers are recorded
 
 Replays are deterministic up to the model: same frames, same triggers, same
@@ -358,6 +409,8 @@ and demos, not a running watch.
 Stated plainly, because a reviewer will find them anyway:
 
 - **One camera per process.** No multi-camera scheduling yet.
+- **`unusual` has not watched a real camera for days.** Its positives are
+  simulated; the sample clips are too short to teach it anything (section 16b).
 - **Senses assume a fixed camera**, and `fall` and `running` are tested on
   synthetic positives only. There is no fight sense (section 16).
 - **The eval predates the tracker change.** The 29-case results are from the

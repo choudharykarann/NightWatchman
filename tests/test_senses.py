@@ -148,7 +148,7 @@ def test_rules_only_accept_installed_senses_and_take_their_classes() -> None:
 def test_the_example_orders_load_without_a_model() -> None:
     rules, _ = load_rules(Path(__file__).parent.parent / "examples/senses.yaml", None)
     assert [(r.kind, r.sense) for r in rules] == [
-        ("sense", "flame"), ("sense", "fall"), ("sense", "running"),
+        ("sense", "flame"), ("sense", "fall"), ("sense", "running"), ("sense", "unusual"),
     ]  # fmt: skip
     assert rules[2].hours is not None and rules[1].objects == ["person"]
 

@@ -55,6 +55,31 @@
       "question": "Is a person running?",
       "cooldown_s": 30.0,
       "patrol_every_s": 10.0
+    },
+    "952d87770e16": {
+      "id": "tell-me-about-anything-952d",
+      "text": "Tell me about anything out of the ordinary.",
+      "kind": "sense",
+      "objects": [
+        "person",
+        "car",
+        "truck",
+        "bus",
+        "motorcycle",
+        "bicycle",
+        "dog",
+        "cat"
+      ],
+      "zone": null,
+      "line": null,
+      "direction": "any",
+      "sense": "unusual",
+      "hours": null,
+      "min_seconds": 0.0,
+      "min_count": 1,
+      "question": "Is the outlined subject really there, and not a shadow or a reflection?",
+      "cooldown_s": 30.0,
+      "patrol_every_s": 10.0
     }
   }
 }

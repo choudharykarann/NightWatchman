@@ -1,7 +1,8 @@
 # Nightwatchman
 
-**A night watchman for your cameras. Brief it in plain English; a vision model
-checks every alarm before it reaches you.**
+**A night watchman for your cameras. It learns what normal looks like on each
+one, takes orders in plain English, and has a vision model check every alarm
+before it reaches you.**
 
 ![A replay of the warehouse example: one alert, and one alarm the vision model turned down](docs/demo.gif)
 
@@ -29,6 +30,60 @@ violated:
 On the same clip the hard-hat order triggered six times. It said no six
 times, and kept each refusal with its reason so you can check its work.
 
+## It learns the place
+
+Every camera system finds what it was told to look for. A watchman who has
+worked a site for a month does something else: he knows where people walk,
+which way, how fast, where nobody ever stands, and that nobody is here at 3am.
+He notices what is *off* without a rule for it.
+
+![What Nightwatchman learned from 139 seconds of one camera: where people walk and which way](docs/habits.jpg)
+
+*`nwm habits` on a sample clip: bright is where people go, arrows are the way
+they move there. Nobody told it any of this.*
+
+One order turns it on:
+
+```yaml
+orders:
+  - Tell me about anything out of the ordinary.
+```
+
+and what it reports comes with the reason, counted from its own memory
+(these five are its actual output on the simulated corridor described below):
+
+```text
+person where 0 of 160 seen before came
+person heading left where 0 of 160 that moved through here went that way
+person moving at 2.6 body heights per second, faster than all but 0 of 160 seen before
+person in one spot for 6s, longer than all but 0 of 160 seen before
+person at 03:00, an hour when 0 of 201 seen before were here
+```
+
+There is no neural network in it and nothing to train. For everything a track
+is doing it asks one question: what share of the tracks seen before did this?
+The share is the rule of succession, `(k + 1) / (n + 2)`, which gives two
+things for free. It cannot call anything rarer than 1 in 100 until it has seen
+about a hundred, so there is no warm-up period to configure. And it gets used
+to things: once people start using the side door, the side door stops being
+news. A busy scene does not flood you either, because the alarm level is never
+lower than what 99% of earlier tracks on that camera reached.
+
+Measured, with the limits:
+
+- **Simulated corridor with known truth** (people walk one way along one
+  path). After 160 walkers it caught someone in the unused corner, someone
+  walking against the flow, a runner and a loiterer: 20 of 20 random seeds
+  each. Of 300 further ordinary walkers it reported none, on each of 5 seeds;
+  the same on a simulated square where everyone wanders differently.
+- **Real clips.** The ten fixed-camera sample clips hold 7 to 35 tracks each,
+  so at the default 1 in 100 it reports nothing on any of them, which is the
+  design working. Set to 1 in 20 it reports two people on one clip, 56 seconds
+  in, in a part of the picture none of the 18 before them had entered, and
+  nothing on the other nine.
+- **Not tested:** a real camera over days, which is what this is for, and so
+  the hour-of-day habit on real data. The sample clips are too short.
+
 ## What it does
 
 - **Orders in plain English**, compiled once into typed rules you can read.
@@ -36,6 +91,8 @@ times, and kept each refusal with its reason so you can check its work.
   twice before it alerts.
 - **Zones, tripwires and dwell times**: "at the gate for 20 seconds", "crosses
   the door line going left".
+- **It learns what is normal** on each camera and reports what is not, with
+  the reason, and no rules written by anyone.
 - **Senses**: plug-in detectors for events instead of objects. Falls, flames
   and running are built in; a new one is a single class, and the English
   compiler learns it the moment it is registered.
@@ -152,6 +209,7 @@ model should look.
 | `fall` | A person's outline goes from upright to lying down, the head drops by a third of their height within 1.5 s, and they stay down | person tracks |
 | `flame` | A fire-coloured area with a yellow-white core that keeps changing shape without moving away | pixels only |
 | `running` | A person covering more than 1.6 of their own heights per second, measured over 0.8 s | person tracks |
+| `unusual` | What fewer than 1 in 100 earlier tracks on this camera did: place, direction, speed, standing time, hour | tracks, and its own memory |
 
 A sense is one class. This is a complete one:
 
@@ -194,7 +252,8 @@ installed.
 
 Measured on the sample clips, with no vision model involved:
 
-- **Ten fixed-camera clips (11 minutes): no signal from any of the three.**
+- **Ten fixed-camera clips (11 minutes): no signal from `fall`, `flame` or
+  `running`.**
   That includes the warehouse clip, where orange vests and yellow hard hats
   are the colour of fire, and people passing close to each other.
 - **The real house fire: `flame` signals 2.9 s in.** In the recorded eval the
@@ -355,13 +414,14 @@ Every case, with the order, the expected answer and what each stage did, is in
 | `nwm report` | Write the handover for the last shift |
 | `nwm feedback` | Export the events you marked right or wrong as eval cases |
 | `nwm senses` | List the installed senses |
+| `nwm habits SOURCE` | Show and draw what the `unusual` sense learns about a camera |
 | `nwm eval` | Score the system on the labelled cases in `evals/cases.yaml`; `--offline` uses recorded answers only |
 | `nwm bench [CLIP]` | Measure tracker identity and per-stage speed |
 
 ## Tests
 
 ```bash
-uv run pytest              # 137 unit tests, no model or weights needed (about two seconds)
+uv run pytest              # 150 unit tests, no model or weights needed (about two seconds)
 uv run pytest -m assets    # real footage: golden replay, tamper, senses
 uv run ruff check . && uv run mypy
 ```
@@ -377,8 +437,7 @@ Single camera per process. COCO classes at the trigger stage. A rejection
 takes 2 to 5 seconds on a laptop; a confirmed alert takes two looks, which took
 between 4 and 20 seconds in the runs here depending on how hot the laptop was.
 An object moving more than half its own width per frame is not tracked.
-Senses assume a fixed camera, and two of the three have not seen a real
-positive. No dashboard login and no retention
+Senses assume a fixed camera, and only `flame` has seen a real positive. No dashboard login and no retention
 policy yet. The full list, including what has not been tested, is in
 [DESIGN.md](DESIGN.md#known-limits).
 

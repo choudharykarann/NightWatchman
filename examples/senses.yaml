@@ -23,3 +23,9 @@ orders:
       sense: running
       hours: {start: "22:00", end: "06:00"}
       question: Is a person running?
+
+  - text: Tell me about anything out of the ordinary.
+    rule:
+      kind: sense
+      sense: unusual
+      question: Is the outlined subject really there, and not a shadow or a reflection?

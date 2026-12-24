@@ -20,7 +20,7 @@ from pydantic import ValidationError
 
 from ..detect import COCO_CLASSES
 from ..llm import LLM, LLMError
-from .schema import Hours, Rule, Zones
+from .schema import Hours, Rule, Zones, is_line
 
 # Bump when the prompt or schema changes meaning, to invalidate old lock entries.
 COMPILER_VERSION = 2
@@ -64,6 +64,17 @@ def read_orders(path: str | Path) -> OrdersFile:
             raise OrdersError(f"zone {name!r}: need 3+ points with coordinates in 0..1")
         zones[str(name)] = polygon
 
+    for name, points in (data.get("lines") or {}).items():
+        try:
+            ends = [(float(x), float(y)) for x, y in points]
+        except (TypeError, ValueError) as exc:
+            raise OrdersError(f"line {name!r}: expected two [x, y] pairs") from exc
+        if len(ends) != 2 or not all(0 <= x <= 1 and 0 <= y <= 1 for x, y in ends):
+            raise OrdersError(f"line {name!r}: need exactly 2 points with coordinates in 0..1")
+        if str(name) in zones:
+            raise OrdersError(f"{name!r} is used for both a zone and a line")
+        zones[str(name)] = ends
+
     texts: list[str] = []
     explicit: dict[str, dict[str, Any]] = {}
     for item in data.get("orders") or []:
@@ -94,16 +105,20 @@ def _rule_id(text: str, key: str) -> str:
 
 def draft_schema(zones: Zones) -> dict[str, Any]:
     """JSON schema the model must fill in. Enums make invalid classes and zones impossible."""
-    zone: dict[str, Any] = {"type": ["string", "null"]}
-    if zones:
-        zone["enum"] = [*sorted(zones), None]
+    areas = sorted(name for name, points in zones.items() if not is_line(points))
+    lines = sorted(name for name, points in zones.items() if is_line(points))
+    zone: dict[str, Any] = {"type": ["string", "null"], "enum": [*areas, None]}
+    line: dict[str, Any] = {"type": ["string", "null"], "enum": [*lines, None]}
+    kinds = ["presence", "unattended", "patrol"] + (["crossing"] if lines else [])
     hhmm = {"type": ["string", "null"], "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"}
     return {
         "type": "object",
         "properties": {
-            "kind": {"type": "string", "enum": ["presence", "unattended", "patrol"]},
+            "kind": {"type": "string", "enum": kinds},
             "objects": {"type": "array", "items": {"type": "string", "enum": list(COCO_CLASSES)}},
             "zone": zone,
+            "line": line,
+            "direction": {"type": "string", "enum": ["any", "up", "down", "left", "right"]},
             "hours_start": hhmm,
             "hours_end": hhmm,
             "min_seconds": {"type": "number", "minimum": 0},
@@ -111,7 +126,7 @@ def draft_schema(zones: Zones) -> dict[str, Any]:
             "question": {"type": "string"},
         },
         "required": [
-            "kind", "objects", "zone", "hours_start", "hours_end",
+            "kind", "objects", "zone", "line", "direction", "hours_start", "hours_end",
             "min_seconds", "min_count", "question",
         ],
     }  # fmt: skip
@@ -131,6 +146,8 @@ Choose `kind`:
   list. Fires when at least `min_count` of `objects` are present for `min_seconds`.
   Put every attribute or action the detector cannot see into `question`.
 - "unattended": a bag or luggage left behind with nobody near it.
+- "crossing": something crosses one of the named lines (a tripwire): "crosses",
+  "comes through", "goes past", "enters through". Only if the order names a line.
 - "patrol": the order is about something with no class in the list, such as fire,
   smoke, flooding, a door left open, or a light left on. `objects` must be empty.
 
@@ -138,6 +155,10 @@ Fill the fields:
 - objects: only classes the order is about. "anyone"/"someone" means ["person"].
   "vehicle" means ["car", "truck", "bus", "motorcycle"].
 - zone: one of {zones} if the order names that place, otherwise null.
+- line: for "crossing" only, one of {lines}; otherwise null.
+- direction: for "crossing" only, which way the object is moving in the picture
+  as it crosses: "left", "right", "up" (away from the camera, towards the top) or
+  "down" (towards the bottom). "any" if the order does not say.
 - hours_start / hours_end: 24-hour "HH:MM" if the order limits the time of day,
   otherwise null. "after 11pm" means 23:00 to 06:00. "at night" means 22:00 to 06:00.
 - min_seconds: how long the condition must last. 0 if the order gives no duration.
@@ -149,15 +170,17 @@ Fill the fields:
 
 Examples:
 Order: Alert me if anyone is in the parking lot after 11pm for more than 2 minutes.
-{{"kind":"presence","objects":["person"],"zone":null,"hours_start":"23:00","hours_end":"06:00","min_seconds":120,"min_count":1,"question":"Is there a person in the parking lot?"}}
+{{"kind":"presence","objects":["person"],"zone":null,"line":null,"direction":"any","hours_start":"23:00","hours_end":"06:00","min_seconds":120,"min_count":1,"question":"Is there a person in the parking lot?"}}
 Order: Tell me if someone is not wearing a helmet.
-{{"kind":"presence","objects":["person"],"zone":null,"hours_start":null,"hours_end":null,"min_seconds":0,"min_count":1,"question":"Is any person visible who is not wearing a helmet?"}}
+{{"kind":"presence","objects":["person"],"zone":null,"line":null,"direction":"any","hours_start":null,"hours_end":null,"min_seconds":0,"min_count":1,"question":"Is any person visible who is not wearing a helmet?"}}
 Order: Tell me if a red truck parks here.
-{{"kind":"presence","objects":["truck"],"zone":null,"hours_start":null,"hours_end":null,"min_seconds":0,"min_count":1,"question":"Is there a red truck parked in the scene?"}}
+{{"kind":"presence","objects":["truck"],"zone":null,"line":null,"direction":"any","hours_start":null,"hours_end":null,"min_seconds":0,"min_count":1,"question":"Is there a red truck parked in the scene?"}}
+Order: Tell me when a car crosses the gate line going left.
+{{"kind":"crossing","objects":["car"],"zone":null,"line":"gate","direction":"left","hours_start":null,"hours_end":null,"min_seconds":0,"min_count":1,"question":"Is a car crossing the marked line?"}}
 Order: Smoke or fire anywhere, immediately.
-{{"kind":"patrol","objects":[],"zone":null,"hours_start":null,"hours_end":null,"min_seconds":0,"min_count":1,"question":"Is there visible fire or smoke in the scene?"}}
+{{"kind":"patrol","objects":[],"zone":null,"line":null,"direction":"any","hours_start":null,"hours_end":null,"min_seconds":0,"min_count":1,"question":"Is there visible fire or smoke in the scene?"}}
 Order: A bag left alone for a minute.
-{{"kind":"unattended","objects":["backpack","handbag","suitcase"],"zone":null,"hours_start":null,"hours_end":null,"min_seconds":60,"min_count":1,"question":"Is there a bag or piece of luggage with no person next to it?"}}
+{{"kind":"unattended","objects":["backpack","handbag","suitcase"],"zone":null,"line":null,"direction":"any","hours_start":null,"hours_end":null,"min_seconds":60,"min_count":1,"question":"Is there a bag or piece of luggage with no person next to it?"}}
 
 Order: {order}
 """
@@ -186,7 +209,10 @@ def draft_to_rule(text: str, key: str, draft: dict[str, Any]) -> Rule:
 def compile_order(text: str, zones: Zones, llm: LLM) -> Rule:
     prompt = PROMPT.format(
         classes=", ".join(COCO_CLASSES),
-        zones=", ".join(f'"{z}"' for z in sorted(zones)) or "(no zones defined)",
+        zones=", ".join(f'"{z}"' for z in sorted(zones) if not is_line(zones[z]))
+        or "(no zones defined)",
+        lines=", ".join(f'"{z}"' for z in sorted(zones) if is_line(zones[z]))
+        or "(no lines defined)",
         order=text,
     )
     key = order_key(text, zones)
@@ -226,8 +252,10 @@ def load_rules(
             raise OrdersError(
                 f"Order not compiled yet: {text!r}. Run `nwm compile {orders.path}` first."
             )
-        if rule.zone is not None and rule.zone not in orders.zones:
+        if rule.zone is not None and len(orders.zones.get(rule.zone, [])) < 3:
             raise OrdersError(f"Order {text!r} refers to unknown zone {rule.zone!r}")
+        if rule.line is not None and not is_line(orders.zones.get(rule.line, [])):
+            raise OrdersError(f"Order {text!r} refers to unknown line {rule.line!r}")
         rules.append(rule)
         entries[key] = rule.model_dump(mode="json")
 

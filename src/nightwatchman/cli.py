@@ -46,6 +46,9 @@ def _rules_table(rules: list[Rule]) -> Table:
     for r in rules:
         if r.kind == "patrol":
             watches = f"scene, every {r.patrol_every_s:g}s"
+        elif r.kind == "crossing":
+            heading = "" if r.direction == "any" else f", heading {r.direction}"
+            watches = f"{', '.join(r.objects)} crossing line '{r.line}'{heading}"
         else:
             count = f"{r.min_count}+ " if r.min_count > 1 else ""
             watches = f"{count}{', '.join(r.objects)} for {r.min_seconds:g}s"

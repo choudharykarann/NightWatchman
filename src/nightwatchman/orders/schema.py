@@ -9,7 +9,8 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from ..detect import COCO_CLASSES
 
-Kind = Literal["presence", "unattended", "patrol"]
+Kind = Literal["presence", "unattended", "patrol", "crossing"]
+Direction = Literal["any", "up", "down", "left", "right"]
 BAG_CLASSES = ["backpack", "handbag", "suitcase"]
 
 
@@ -31,6 +32,7 @@ class Rule(BaseModel):
     ``presence``    at least ``min_count`` of ``objects`` stay in ``zone`` for ``min_seconds``
     ``unattended``  a bag sits still with nobody near it for ``min_seconds``
     ``patrol``      nothing to detect; the vision model looks every ``patrol_every_s``
+    ``crossing``    one of ``objects`` crosses the tripwire ``line``, heading ``direction``
 
     The detector only knows *what class* something is. Anything about how it
     looks or what it is doing lives in ``question``, which the vision model
@@ -42,6 +44,8 @@ class Rule(BaseModel):
     kind: Kind
     objects: list[str] = Field(default_factory=list)
     zone: str | None = None
+    line: str | None = None
+    direction: Direction = "any"  # heading in the image when the line is crossed
     hours: Hours | None = None
     min_seconds: float = Field(default=1.0, ge=0.0, le=86_400.0)
     min_count: int = Field(default=1, ge=1, le=100)
@@ -61,8 +65,12 @@ class Rule(BaseModel):
     def _kind_needs_objects(self) -> Rule:
         if self.kind == "unattended" and not self.objects:
             self.objects = list(BAG_CLASSES)
-        if self.kind == "presence" and not self.objects:
-            raise ValueError("a presence rule needs at least one object class")
+        if self.kind in ("presence", "crossing") and not self.objects:
+            raise ValueError(f"a {self.kind} rule needs at least one object class")
+        if self.kind == "crossing" and not self.line:
+            raise ValueError("a crossing rule needs a line")
+        if self.kind != "crossing":
+            self.line, self.direction = None, "any"
         if self.kind == "patrol":
             self.objects = []
         return self
@@ -71,4 +79,10 @@ class Rule(BaseModel):
         return self.hours is None or self.hours.contains(moment)
 
 
+# Named regions of the frame in 0..1 coordinates. Three or more points make a
+# zone (a polygon); exactly two make a tripwire (a line).
 Zones = dict[str, list[tuple[float, float]]]
+
+
+def is_line(points: list[tuple[float, float]]) -> bool:
+    return len(points) == 2

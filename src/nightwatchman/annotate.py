@@ -25,7 +25,11 @@ def draw_zones(frame: Frame, zones: Zones) -> None:
     s = _scale(frame)
     for name, polygon in zones.items():
         pts = np.array([(int(x * w), int(y * h)) for x, y in polygon], dtype=np.int32)
-        cv2.polylines(frame, [pts], isClosed=True, color=CYAN, thickness=max(1, round(2 * s)))
+        if len(polygon) == 2:  # a tripwire
+            cv2.line(frame, tuple(map(int, pts[0])), tuple(map(int, pts[1])), RED,
+                     max(2, round(3 * s)), cv2.LINE_AA)  # fmt: skip
+        else:
+            cv2.polylines(frame, [pts], isClosed=True, color=CYAN, thickness=max(1, round(2 * s)))
         x, y = pts.min(axis=0)
         cv2.putText(frame, name, (int(x) + 6, int(y) + int(22 * s)), cv2.FONT_HERSHEY_SIMPLEX,
                     0.6 * s, CYAN, max(1, round(2 * s)), cv2.LINE_AA)  # fmt: skip

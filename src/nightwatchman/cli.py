@@ -16,7 +16,7 @@ from rich.table import Table
 
 from . import __version__
 from .alerts import ConsoleNotifier, Notifier, TelegramNotifier, WebhookNotifier
-from .assets import CLIPS, DETECTOR, fetch
+from .assets import CLIPS, DETECTOR, fetch_all
 from .config import Settings
 from .llm import LLM, OllamaLLM, RecordedLLM
 from .orders import OrdersError, Rule, load_rules
@@ -130,16 +130,26 @@ def _parse_at(at: str | None) -> dt.datetime | None:
 @app.command()
 def setup(
     clips: Annotated[bool, typer.Option(help="Also fetch the sample clips (about 95 MB).")] = False,
+    assets_only: Annotated[
+        bool, typer.Option(help="Only download; skip the check that a vision model is ready.")
+    ] = False,
 ) -> None:
     """Download the detector weights and check the vision model is ready."""
     settings = Settings.from_env()
-    path, fetched = fetch(DETECTOR, settings.detector_path.parent)
-    console.print(f"detector   {path}  [{'downloaded' if fetched else 'already present'}]")
+    done, failed = fetch_all([DETECTOR], settings.detector_path.parent)
+    for _, path, fetched in done:
+        console.print(f"detector   {path}  [{'downloaded' if fetched else 'already present'}]")
     if clips:
-        for clip in CLIPS:
-            path, fetched = fetch(clip, Path("data/clips"))
+        got, missing = fetch_all(CLIPS, Path("data/clips"))
+        failed += missing
+        for clip, path, _ in got:
             console.print(f"clip       {path}  [{clip.licence}; {clip.credit}]")
-    doctor()
+    for asset, error in failed:
+        console.print(f"[red]FAILED[/]     {asset.name} from {asset.url}: {error}")
+    if failed:
+        raise _fail(f"{len(failed)} download(s) failed after 3 tries each. Run it again.")
+    if not assets_only:
+        doctor()
 
 
 @app.command()

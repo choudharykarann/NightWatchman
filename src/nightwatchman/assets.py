@@ -7,6 +7,8 @@ original publisher and, where a checksum is pinned, verified before use.
 from __future__ import annotations
 
 import hashlib
+import time
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -96,3 +98,36 @@ def fetch(asset: Asset, directory: Path) -> tuple[Path, bool]:
         raise ValueError(f"{asset.name}: checksum mismatch, download discarded")
     partial.replace(target)
     return target, True
+
+
+def fetch_all(
+    assets: Sequence[Asset],
+    directory: Path,
+    *,
+    tries: int = 3,
+    wait: Callable[[float], None] = time.sleep,
+) -> tuple[list[tuple[Asset, Path, bool]], list[tuple[Asset, str]]]:
+    """Fetch every asset, retrying each, and never let one failure stop the rest.
+
+    Returns what was fetched (asset, path, whether it was downloaded now) and
+    what could not be (asset, last error). Sample clips come from three
+    different hosts; one of them timing out should cost one clip, not all the
+    clips after it in the list.
+    """
+    done: list[tuple[Asset, Path, bool]] = []
+    failed: list[tuple[Asset, str]] = []
+    for asset in assets:
+        error = ""
+        for attempt in range(tries):
+            try:
+                path, fetched = fetch(asset, directory)
+            except (httpx.HTTPError, ValueError, OSError) as exc:
+                error = f"{type(exc).__name__}: {exc}"
+                if attempt + 1 < tries:
+                    wait(2.0 * 2**attempt)
+            else:
+                done.append((asset, path, fetched))
+                break
+        else:
+            failed.append((asset, error))
+    return done, failed

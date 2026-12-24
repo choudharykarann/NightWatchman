@@ -36,7 +36,10 @@ jobs:
             models
             data/clips
           key: assets-${{ hashFiles('src/nightwatchman/assets.py') }}
-      - run: uv run nwm setup --clips || true  # the model check fails in CI; assets still download
+      - name: Fetch detector weights and sample clips
+        run: |
+          set -o pipefail
+          uv run nwm setup --clips --assets-only 2>&1 | tee setup.log
       - name: Replay real footage
         run: |
           set -o pipefail
@@ -45,5 +48,6 @@ jobs:
       - name: Report failures where anyone can read them
         if: failure()
         run: |
-          grep -E "^(FAILED|E  )" replay.log | head -40 | while IFS= read -r line; do echo "::error::$line"; done
-          { echo '```'; tail -100 replay.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          cat setup.log replay.log 2>/dev/null | grep -E "^(FAILED|E  |error)" | head -40 |
+            while IFS= read -r line; do echo "::error::$line"; done
+          { echo '```'; cat setup.log replay.log 2>/dev/null | tail -120; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

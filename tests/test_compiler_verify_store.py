@@ -349,3 +349,30 @@ def test_a_replayed_verdict_reports_the_time_the_model_really_took(tmp_path: Pat
     replayed = Verifier(RecordedLLM(FakeLLM(LLMError("off")), path, offline=True))
     result = replayed.verify(make_rule(), "person for 2s", [FRAME], [(10, 10, 50, 90)])
     assert result.status == "rejected" and 4200 <= result.ms < 4300
+
+
+def test_one_failed_download_is_retried_and_does_not_stop_the_others(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import httpx
+
+    from nightwatchman import assets
+
+    calls: list[str] = []
+
+    def flaky(asset: assets.Asset, directory: Path) -> tuple[Path, bool]:
+        calls.append(asset.name)
+        if asset.name == "b.mp4" and calls.count("b.mp4") < 3:
+            raise httpx.ReadTimeout("slow host")
+        if asset.name == "c.mp4":
+            raise httpx.ConnectError("host is down")
+        return directory / asset.name, True
+
+    monkeypatch.setattr(assets, "fetch", flaky)
+    waits: list[float] = []
+    wanted = [assets.Asset(f"{n}.mp4", f"https://example.com/{n}.mp4", "x", "y") for n in "abcd"]
+    done, failed = assets.fetch_all(wanted, tmp_path, wait=waits.append)
+    assert [a.name for a, _, _ in done] == ["a.mp4", "b.mp4", "d.mp4"]  # d came after the failure
+    assert [(a.name, why) for a, why in failed] == [("c.mp4", "ConnectError: host is down")]
+    assert calls.count("b.mp4") == 3 and calls.count("c.mp4") == 3
+    assert waits == [2.0, 4.0, 2.0, 4.0]  # backs off, and does not wait after the last try

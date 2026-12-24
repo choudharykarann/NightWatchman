@@ -46,6 +46,10 @@ def _rules_table(rules: list[Rule]) -> Table:
     for r in rules:
         if r.kind == "patrol":
             watches = f"scene, every {r.patrol_every_s:g}s"
+        elif r.kind == "sense":
+            watches = f"{r.sense} sensor" + (f" in zone '{r.zone}'" if r.zone else "")
+            if r.min_seconds:
+                watches += f", for {r.min_seconds:g}s"
         elif r.kind == "crossing":
             heading = "" if r.direction == "any" else f", heading {r.direction}"
             watches = f"{', '.join(r.objects)} crossing line '{r.line}'{heading}"
@@ -309,6 +313,26 @@ def serve(
     api = create_app(store=store, media_dir=settings.data_dir, rules=rules, zones=zones,
                      model=settings.model, llm=settings.make_llm())  # fmt: skip
     _serve(api, host, port)
+
+
+@app.command(name="senses")
+def list_senses() -> None:
+    """List the installed senses: the events an order can ask for by name."""
+    from . import senses
+
+    table = Table(show_lines=True, title="Installed senses")
+    for column in ("Sense", "Watches for", "Owners say", "Looks at"):
+        table.add_column(column, overflow="fold")
+    for name, plugin in senses.available().items():
+        looks_at = ", ".join(plugin.objects) + " tracks" if plugin.objects else "pixels"
+        table.add_row(name, plugin.watches_for, ", ".join(plugin.phrases), looks_at)
+    console.print(table)
+    for broken in senses.BROKEN_PLUGINS:
+        console.print(f"[yellow]Plug-in {broken!r} failed to load and was skipped.[/]")
+    console.print(
+        "[dim]An order that describes one of these compiles to it. Other packages add "
+        "senses through the `nightwatchman.senses` entry point.[/]"
+    )
 
 
 @app.command()

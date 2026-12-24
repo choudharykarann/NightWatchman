@@ -7,9 +7,10 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from .. import senses
 from ..detect import COCO_CLASSES
 
-Kind = Literal["presence", "unattended", "patrol", "crossing"]
+Kind = Literal["presence", "unattended", "patrol", "crossing", "sense"]
 Direction = Literal["any", "up", "down", "left", "right"]
 BAG_CLASSES = ["backpack", "handbag", "suitcase"]
 
@@ -33,6 +34,7 @@ class Rule(BaseModel):
     ``unattended``  a bag sits still with nobody near it for ``min_seconds``
     ``patrol``      nothing to detect; the vision model looks every ``patrol_every_s``
     ``crossing``    one of ``objects`` crosses the tripwire ``line``, heading ``direction``
+    ``sense``       the plug-in named by ``sense`` reports its event for ``min_seconds``
 
     The detector only knows *what class* something is. Anything about how it
     looks or what it is doing lives in ``question``, which the vision model
@@ -46,6 +48,7 @@ class Rule(BaseModel):
     zone: str | None = None
     line: str | None = None
     direction: Direction = "any"  # heading in the image when the line is crossed
+    sense: str | None = None  # for kind "sense": which plug-in watches for the event
     hours: Hours | None = None
     min_seconds: float = Field(default=1.0, ge=0.0, le=86_400.0)
     min_count: int = Field(default=1, ge=1, le=100)
@@ -73,6 +76,14 @@ class Rule(BaseModel):
             self.line, self.direction = None, "any"
         if self.kind == "patrol":
             self.objects = []
+        if self.kind == "sense":
+            plugin = senses.get(self.sense or "")
+            if plugin is None:
+                known = ", ".join(senses.available()) or "none installed"
+                raise ValueError(f"unknown sense {self.sense!r} (installed: {known})")
+            self.objects = list(plugin.objects)
+        else:
+            self.sense = None
         return self
 
     def active_at(self, moment: dt.time) -> bool:

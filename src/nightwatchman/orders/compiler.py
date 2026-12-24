@@ -18,6 +18,7 @@ from typing import Any
 import yaml
 from pydantic import ValidationError
 
+from .. import senses
 from ..detect import COCO_CLASSES
 from ..llm import LLM, LLMError
 from .schema import Hours, Rule, Zones, is_line
@@ -51,7 +52,10 @@ def read_orders(path: str | Path) -> OrdersFile:
         lines = [ln.strip() for ln in p.read_text().splitlines()]
         return OrdersFile(p, {}, [ln for ln in lines if ln and not ln.startswith("#")], {})
 
-    data = yaml.safe_load(p.read_text()) or {}
+    try:
+        data = yaml.safe_load(p.read_text()) or {}
+    except yaml.YAMLError as exc:
+        raise OrdersError(f"{p}: not valid YAML: {exc}") from exc
     if not isinstance(data, dict):
         raise OrdersError(f"{p}: expected a mapping with `orders:` and optional `zones:`")
     zones: Zones = {}
@@ -109,7 +113,9 @@ def draft_schema(zones: Zones) -> dict[str, Any]:
     lines = sorted(name for name, points in zones.items() if is_line(points))
     zone: dict[str, Any] = {"type": ["string", "null"], "enum": [*areas, None]}
     line: dict[str, Any] = {"type": ["string", "null"], "enum": [*lines, None]}
-    kinds = ["presence", "unattended", "patrol"] + (["crossing"] if lines else [])
+    plugins = list(senses.available())
+    kinds = ["presence", "unattended", "patrol"]
+    kinds += (["crossing"] if lines else []) + (["sense"] if plugins else [])
     hhmm = {"type": ["string", "null"], "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"}
     return {
         "type": "object",
@@ -119,6 +125,7 @@ def draft_schema(zones: Zones) -> dict[str, Any]:
             "zone": zone,
             "line": line,
             "direction": {"type": "string", "enum": ["any", "up", "down", "left", "right"]},
+            "sense": {"type": ["string", "null"], "enum": [*plugins, None]},
             "hours_start": hhmm,
             "hours_end": hhmm,
             "min_seconds": {"type": "number", "minimum": 0},
@@ -126,7 +133,7 @@ def draft_schema(zones: Zones) -> dict[str, Any]:
             "question": {"type": "string"},
         },
         "required": [
-            "kind", "objects", "zone", "line", "direction", "hours_start", "hours_end",
+            "kind", "objects", "zone", "line", "direction", "sense", "hours_start", "hours_end",
             "min_seconds", "min_count", "question",
         ],
     }  # fmt: skip
@@ -148,14 +155,19 @@ Choose `kind`:
 - "unattended": a bag or luggage left behind with nobody near it.
 - "crossing": something crosses one of the named lines (a tripwire): "crosses",
   "comes through", "goes past", "enters through". Only if the order names a line.
-- "patrol": the order is about something with no class in the list, such as fire,
-  smoke, flooding, a door left open, or a light left on. `objects` must be empty.
+- "sense": the order is about one of the events below. Each has its own sensor
+  that notices it as it happens; set `sense` to its name and leave `objects` empty.
+{senses}
+- "patrol": the order is about something with no class in the list and no sensor
+  above, such as smoke, flooding, a door left open, or a light left on. `objects`
+  must be empty.
 
 Fill the fields:
 - objects: only classes the order is about. "anyone"/"someone" means ["person"].
   "vehicle" means ["car", "truck", "bus", "motorcycle"].
 - zone: one of {zones} if the order names that place, otherwise null.
 - line: for "crossing" only, one of {lines}; otherwise null.
+- sense: for "sense" only, one of the sensor names above; otherwise null.
 - direction: for "crossing" only, which way the object is moving in the picture
   as it crosses: "left", "right", "up" (away from the camera, towards the top) or
   "down" (towards the bottom). "any" if the order does not say.
@@ -170,20 +182,35 @@ Fill the fields:
 
 Examples:
 Order: Alert me if anyone is in the parking lot after 11pm for more than 2 minutes.
-{{"kind":"presence","objects":["person"],"zone":null,"line":null,"direction":"any","hours_start":"23:00","hours_end":"06:00","min_seconds":120,"min_count":1,"question":"Is there a person in the parking lot?"}}
+{{"kind":"presence","objects":["person"],"zone":null,"line":null,"direction":"any","sense":null,"hours_start":"23:00","hours_end":"06:00","min_seconds":120,"min_count":1,"question":"Is there a person in the parking lot?"}}
 Order: Tell me if someone is not wearing a helmet.
-{{"kind":"presence","objects":["person"],"zone":null,"line":null,"direction":"any","hours_start":null,"hours_end":null,"min_seconds":0,"min_count":1,"question":"Is any person visible who is not wearing a helmet?"}}
+{{"kind":"presence","objects":["person"],"zone":null,"line":null,"direction":"any","sense":null,"hours_start":null,"hours_end":null,"min_seconds":0,"min_count":1,"question":"Is any person visible who is not wearing a helmet?"}}
 Order: Tell me if a red truck parks here.
-{{"kind":"presence","objects":["truck"],"zone":null,"line":null,"direction":"any","hours_start":null,"hours_end":null,"min_seconds":0,"min_count":1,"question":"Is there a red truck parked in the scene?"}}
+{{"kind":"presence","objects":["truck"],"zone":null,"line":null,"direction":"any","sense":null,"hours_start":null,"hours_end":null,"min_seconds":0,"min_count":1,"question":"Is there a red truck parked in the scene?"}}
 Order: Tell me when a car crosses the gate line going left.
-{{"kind":"crossing","objects":["car"],"zone":null,"line":"gate","direction":"left","hours_start":null,"hours_end":null,"min_seconds":0,"min_count":1,"question":"Is a car crossing the marked line?"}}
+{{"kind":"crossing","objects":["car"],"zone":null,"line":"gate","direction":"left","sense":null,"hours_start":null,"hours_end":null,"min_seconds":0,"min_count":1,"question":"Is a car crossing the marked line?"}}
 Order: Smoke or fire anywhere, immediately.
-{{"kind":"patrol","objects":[],"zone":null,"line":null,"direction":"any","hours_start":null,"hours_end":null,"min_seconds":0,"min_count":1,"question":"Is there visible fire or smoke in the scene?"}}
+{{"kind":"patrol","objects":[],"zone":null,"line":null,"direction":"any","sense":null,"hours_start":null,"hours_end":null,"min_seconds":0,"min_count":1,"question":"Is there visible fire or smoke in the scene?"}}
 Order: A bag left alone for a minute.
-{{"kind":"unattended","objects":["backpack","handbag","suitcase"],"zone":null,"line":null,"direction":"any","hours_start":null,"hours_end":null,"min_seconds":60,"min_count":1,"question":"Is there a bag or piece of luggage with no person next to it?"}}
+{{"kind":"unattended","objects":["backpack","handbag","suitcase"],"zone":null,"line":null,"direction":"any","sense":null,"hours_start":null,"hours_end":null,"min_seconds":60,"min_count":1,"question":"Is there a bag or piece of luggage with no person next to it?"}}
+{sense_examples}
 
 Order: {order}
 """
+
+
+def _sense_prompt() -> tuple[str, str]:
+    """The part of the prompt that is written by whichever senses are installed."""
+    lines, examples = [], []
+    for name, plugin in senses.available().items():
+        said = ", ".join(f'"{p}"' for p in plugin.phrases)
+        lines.append(f'  - "{name}": {plugin.watches_for}. Owners say: {said}.')
+        order, question = plugin.example
+        draft: dict[str, Any] = {"kind": "sense", "objects": [], "zone": None, "line": None, "direction": "any",
+                 "sense": name, "hours_start": None, "hours_end": None, "min_seconds": 0,
+                 "min_count": 1, "question": question}  # fmt: skip
+        examples.append(f"Order: {order}\n{json.dumps(draft, separators=(',', ':'))}")
+    return "\n".join(lines) or "  (no sensors installed)", "\n".join(examples)
 
 
 def draft_to_rule(text: str, key: str, draft: dict[str, Any]) -> Rule:
@@ -200,6 +227,11 @@ def draft_to_rule(text: str, key: str, draft: dict[str, Any]) -> Rule:
         fields["min_seconds"] = 10.0
     if kind == "presence" and not fields.get("min_seconds"):
         fields["min_seconds"] = 1.0  # debounce single-frame detector blips
+    if kind == "sense":
+        fields.setdefault("min_seconds", 0.0)  # a sense does its own debouncing
+        plugin = senses.get(str(fields.get("sense") or ""))
+        if plugin is not None and not fields.get("question"):
+            fields["question"] = plugin.example[1]
     try:
         return Rule(id=_rule_id(text, key), text=text, **fields)
     except ValidationError as exc:
@@ -207,8 +239,11 @@ def draft_to_rule(text: str, key: str, draft: dict[str, Any]) -> Rule:
 
 
 def compile_order(text: str, zones: Zones, llm: LLM) -> Rule:
+    sense_lines, sense_examples = _sense_prompt()
     prompt = PROMPT.format(
         classes=", ".join(COCO_CLASSES),
+        senses=sense_lines,
+        sense_examples=sense_examples,
         zones=", ".join(f'"{z}"' for z in sorted(zones) if not is_line(zones[z]))
         or "(no zones defined)",
         lines=", ".join(f'"{z}"' for z in sorted(zones) if is_line(zones[z]))

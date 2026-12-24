@@ -1,0 +1,60 @@
+{
+  "compiler_version": 2,
+  "rules": {
+    "acdb0d9a9431": {
+      "id": "tell-me-the-moment-acdb",
+      "text": "Tell me the moment anything catches fire.",
+      "kind": "sense",
+      "objects": [],
+      "zone": null,
+      "line": null,
+      "direction": "any",
+      "sense": "flame",
+      "hours": null,
+      "min_seconds": 0.0,
+      "min_count": 1,
+      "question": "Are there visible flames?",
+      "cooldown_s": 30.0,
+      "patrol_every_s": 10.0
+    },
+    "197e460df213": {
+      "id": "tell-me-if-someone-197e",
+      "text": "Tell me if someone falls and stays down.",
+      "kind": "sense",
+      "objects": [
+        "person"
+      ],
+      "zone": null,
+      "line": null,
+      "direction": "any",
+      "sense": "fall",
+      "hours": null,
+      "min_seconds": 0.0,
+      "min_count": 1,
+      "question": "Is a person lying or collapsed on the ground?",
+      "cooldown_s": 30.0,
+      "patrol_every_s": 10.0
+    },
+    "5cfe938f8bfc": {
+      "id": "tell-me-if-anyone-5cfe",
+      "text": "Tell me if anyone runs through here after 10pm.",
+      "kind": "sense",
+      "objects": [
+        "person"
+      ],
+      "zone": null,
+      "line": null,
+      "direction": "any",
+      "sense": "running",
+      "hours": {
+        "start": "22:00:00",
+        "end": "06:00:00"
+      },
+      "min_seconds": 0.0,
+      "min_count": 1,
+      "question": "Is a person running?",
+      "cooldown_s": 30.0,
+      "patrol_every_s": 10.0
+    }
+  }
+}

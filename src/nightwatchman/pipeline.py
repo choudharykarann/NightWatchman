@@ -29,6 +29,7 @@ from .geometry import Box
 from .motion import MotionGate
 from .orders.schema import Rule, Zones
 from .rules import RuleEngine, Trigger
+from .senses import View, make_senses
 from .sources import Timed
 from .store import Event, Store
 from .tamper import Tamper, TamperMonitor
@@ -49,6 +50,7 @@ class Detector(Protocol):
 class Stats:
     frames: int = 0
     detector_runs: int = 0
+    signals: int = 0  # frames on which a sense reported its event
     triggers: int = 0
     model_calls: int = 0
     confirmed: int = 0
@@ -63,6 +65,7 @@ class Stats:
         return {
             "frames": self.frames,
             "detector_runs": self.detector_runs,
+            "signals": self.signals,
             "triggers": self.triggers,
             "model_calls": self.model_calls,
             "confirmed": self.confirmed,
@@ -137,6 +140,8 @@ class Watcher:
 
         self.engine = RuleEngine(rules, zones)
         self.tracker = Tracker()
+        # Only the senses some order refers to are created; the rest cost nothing.
+        self.senses = make_senses([rule.sense for rule in rules])
         self.gate = MotionGate()
         self.tamper = TamperMonitor() if tamper else None
         self.buffer = FrameBuffer()
@@ -191,7 +196,9 @@ class Watcher:
             if alarm is not None:
                 self._tamper_alert(alarm, frame, when)
         with self._lock:
-            triggers = self.engine.step(tracks, t, when, (w, h), motion)
+            signals = [s for sense in self.senses for s in sense.update(View(frame, tracks, t))]
+            self.stats.signals += len(signals)
+            triggers = self.engine.step(tracks, t, when, (w, h), motion, signals)
         for trigger in triggers:
             self.stats.triggers += 1
             self._dispatch(trigger, frame, when)

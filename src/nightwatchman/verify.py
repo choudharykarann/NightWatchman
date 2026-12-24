@@ -16,6 +16,7 @@ from typing import Any, Literal
 import cv2
 from pydantic import BaseModel, Field, ValidationError
 
+from . import senses
 from .geometry import Box
 from .llm import LLM, LLMError
 from .orders.schema import Rule
@@ -166,6 +167,10 @@ class Verifier:
                 "and which way; treat that part as settled. Judge only whether the subject "
                 "matches the rest of the order."
             )
+        if rule.kind == "sense":
+            plugin = senses.get(rule.sense or "")
+            if plugin is not None:
+                note += " " + plugin.verifier_note
 
         started = time.perf_counter()
         self._replayed_ms = 0

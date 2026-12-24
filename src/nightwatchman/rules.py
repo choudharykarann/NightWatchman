@@ -13,6 +13,7 @@ from dataclasses import dataclass
 
 from .geometry import Box, expand, intersects, point_in_polygon, segments_cross
 from .orders.schema import Rule, Zones
+from .senses import Signal
 from .types import Track
 
 
@@ -48,6 +49,7 @@ class RuleEngine:
         self._anchor: dict[tuple[str, int], tuple[float, float, float]] = {}
         # (rule id, track id) -> (time, heading) of a crossing not yet reported
         self._crossed: dict[tuple[str, int], tuple[float, str]] = {}
+        self._signals: list[Signal] = []  # what the senses reported for the current frame
 
     def confirm(self, rule_id: str, t: float, track_ids: tuple[int, ...] = ()) -> None:
         """Tell the engine an alert was sent, starting that rule's cooldown.
@@ -68,7 +70,9 @@ class RuleEngine:
         when: dt.datetime,
         frame_size: tuple[int, int],
         motion: bool = True,
+        signals: list[Signal] | None = None,
     ) -> list[Trigger]:
+        self._signals = signals or []
         triggers: list[Trigger] = []
         for rule in self.rules:
             if not rule.active_at(when.time()):
@@ -85,6 +89,8 @@ class RuleEngine:
                 trigger = self._presence(rule, tracks, t, frame_size)
             elif rule.kind == "crossing":
                 trigger = self._crossing(rule, tracks, t, frame_size)
+            elif rule.kind == "sense":
+                trigger = self._sense(rule, t, frame_size)
             else:
                 trigger = self._unattended(rule, tracks, t, frame_size)
             if trigger is not None:
@@ -104,7 +110,10 @@ class RuleEngine:
 
     def _dwell(self, rule: Rule, track: Track, t: float) -> float:
         """Update and return how long this track has continuously met the rule."""
-        key = (rule.id, track.id)
+        return self._dwell_id(rule, track.id, t)
+
+    def _dwell_id(self, rule: Rule, subject: int, t: float) -> float:
+        key = (rule.id, subject)
         start, last = self._since.get(key, (t, t))
         if t - last > self.GRACE_S:
             start = t
@@ -112,7 +121,10 @@ class RuleEngine:
         return t - start
 
     def _eligible(self, rule: Rule, track: Track, t: float) -> bool:
-        key = (rule.id, track.id)
+        return self._eligible_id(rule, track.id, t)
+
+    def _eligible_id(self, rule: Rule, subject: int, t: float) -> bool:
+        key = (rule.id, subject)
         if key in self._reported:
             return False
         fired_at = self._fired.get(key)
@@ -130,6 +142,44 @@ class RuleEngine:
             self._still_times(rule, tracks, t, frame_size)
         elif rule.kind == "crossing":
             self._note_crossings(rule, tracks, t, frame_size)
+        elif rule.kind == "sense":
+            self._held_signals(rule, t, frame_size)
+
+    def _held_signals(
+        self, rule: Rule, t: float, frame_size: tuple[int, int]
+    ) -> list[tuple[Signal, tuple[int, ...], float]]:
+        """This rule's signals in its zone, with their subjects and how long each has held.
+
+        A subject is a track id, or for something untracked (a flame) a negative
+        number made from the part of the frame it is in. Either way it gets the
+        same dwell clock and the same "already checked" memory as a track.
+        """
+        w, h = frame_size
+        out: list[tuple[Signal, tuple[int, ...], float]] = []
+        for signal in self._signals:
+            if signal.sense != rule.sense or not signal.boxes:
+                continue
+            if rule.zone is not None and rule.zone in self.zones:
+                x1, _, x2, y2 = signal.boxes[0]
+                if not point_in_polygon(((x1 + x2) / 2 / w, y2 / h), self.zones[rule.zone]):
+                    continue
+            subjects = signal.track_ids or (-1 - signal.region,)
+            held = max(self._dwell_id(rule, subject, t) for subject in subjects)
+            out.append((signal, subjects, held))
+        return out
+
+    def _sense(self, rule: Rule, t: float, frame_size: tuple[int, int]) -> Trigger | None:
+        for signal, subjects, held in self._held_signals(rule, t, frame_size):
+            if held < rule.min_seconds:
+                continue
+            if not any(self._eligible_id(rule, subject, t) for subject in subjects):
+                continue
+            for subject in subjects:
+                self._fired[(rule.id, subject)] = t
+            where = f" in zone '{rule.zone}'" if rule.zone else ""
+            summary = f"{rule.sense} sensor{where}: {signal.detail}"
+            return Trigger(rule, t, subjects, signal.boxes, summary)
+        return None
 
     def _presence(
         self, rule: Rule, tracks: list[Track], t: float, frame_size: tuple[int, int]

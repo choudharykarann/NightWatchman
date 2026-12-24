@@ -1,0 +1,25 @@
+# Orders that use senses: plug-in detectors for one kind of event each.
+# `nwm senses` lists the ones installed.
+#
+# These are written as explicit rules, so this file needs no model to compile.
+# The same orders as plain English strings ("Tell me if someone falls down.")
+# are meant to compile to the same rules; see the README for what is tested.
+orders:
+  - text: Tell me the moment anything catches fire.
+    rule:
+      kind: sense
+      sense: flame
+      question: Are there visible flames?
+
+  - text: Tell me if someone falls and stays down.
+    rule:
+      kind: sense
+      sense: fall
+      question: Is a person lying or collapsed on the ground?
+
+  - text: Tell me if anyone runs through here after 10pm.
+    rule:
+      kind: sense
+      sense: running
+      hours: {start: "22:00", end: "06:00"}
+      question: Is a person running?

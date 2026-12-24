@@ -80,7 +80,10 @@ function renderOrders(rules) {
       const chips = el("div", "chips");
       const facts = [r.kind];
       if (r.kind === "patrol") facts.push(`look every ${r.patrol_every_s}s`);
-      else if (r.kind === "crossing") {
+      else if (r.kind === "sense") {
+        facts.push(`${r.sense} sensor`);
+        if (r.min_seconds) facts.push(`for ${r.min_seconds}s`);
+      } else if (r.kind === "crossing") {
         facts.push(r.objects.join(" / "));
         facts.push(`line: ${r.line}` + (r.direction === "any" ? "" : ` → ${r.direction}`));
       } else {

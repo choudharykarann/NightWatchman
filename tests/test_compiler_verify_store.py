@@ -303,3 +303,49 @@ def test_store_opens_a_database_from_before_the_second_look(tmp_path: Path) -> N
     assert saved.id is not None
     loaded = store.get(saved.id)
     assert loaded is not None and loaded.second_look == "none"
+
+
+def test_recorded_llm_asks_once_and_replays_with_the_original_time(tmp_path: Path) -> None:
+    from nightwatchman.llm import RecordedLLM
+
+    inner = FakeLLM(CONFIRM)
+    path = tmp_path / "answers.jsonl"
+    llm = RecordedLLM(inner, path)
+    first = llm.ask("Is it there?", VERDICT_SCHEMA, [b"jpeg-bytes"])
+    first["verdict"] = "tampered with by the caller"
+    assert llm.ask("Is it there?", VERDICT_SCHEMA, [b"jpeg-bytes"]) == CONFIRM
+    assert (len(inner.calls), llm.hits, llm.misses) == (1, 1, 1)
+    # A different image, prompt or schema is a different question.
+    llm.ask("Is it there?", VERDICT_SCHEMA, [b"other-bytes"])
+    llm.ask("Is it gone?", VERDICT_SCHEMA, [b"jpeg-bytes"])
+    assert len(inner.calls) == 3
+
+    # A new process reads the file and needs no model at all.
+    later = RecordedLLM(FakeLLM(LLMError("model is not running")), path, offline=True)
+    assert later.ask("Is it there?", VERDICT_SCHEMA, [b"jpeg-bytes"]) == CONFIRM
+    assert later.replayed_ms == json.loads(path.read_text().splitlines()[0])["ms"]
+    with pytest.raises(LLMError, match="no recorded answer"):
+        later.ask("Never asked before?", VERDICT_SCHEMA)
+
+
+def test_recorded_llm_never_records_a_failure(tmp_path: Path) -> None:
+    from nightwatchman.llm import RecordedLLM
+
+    llm = RecordedLLM(FakeLLM(LLMError("timeout"), CONFIRM), tmp_path / "a.jsonl")
+    with pytest.raises(LLMError):
+        llm.ask("q", VERDICT_SCHEMA)
+    assert llm.ask("q", VERDICT_SCHEMA) == CONFIRM  # asked again, not replayed as an error
+
+
+def test_a_replayed_verdict_reports_the_time_the_model_really_took(tmp_path: Path) -> None:
+    from nightwatchman.llm import RecordedLLM
+
+    path = tmp_path / "a.jsonl"
+    llm = RecordedLLM(FakeLLM(REJECT), path)
+    Verifier(llm).verify(make_rule(), "person for 2s", [FRAME], [(10, 10, 50, 90)])
+    row = json.loads(path.read_text())
+    row["ms"] = 4200  # as if the model had taken 4.2 s when it was recorded
+    path.write_text(json.dumps(row) + "\n")
+    replayed = Verifier(RecordedLLM(FakeLLM(LLMError("off")), path, offline=True))
+    result = replayed.verify(make_rule(), "person for 2s", [FRAME], [(10, 10, 50, 90)])
+    assert result.status == "rejected" and 4200 <= result.ms < 4300

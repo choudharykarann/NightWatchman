@@ -129,6 +129,7 @@ class Verifier:
         self.max_side = max_side  # the trigger frame: full detail
         self.context_side = context_side  # earlier frames: enough to show motion
         self.second_look = second_look
+        self._replayed_ms = 0
 
     def verify(
         self, rule: Rule, summary: str, frames: Sequence[Frame], boxes: Sequence[Box] = ()
@@ -167,6 +168,7 @@ class Verifier:
             )
 
         started = time.perf_counter()
+        self._replayed_ms = 0
         try:
             first = self._ask(rule, summary, note, images)
             if first.verdict == "reject" or not boxes or not self.second_look:
@@ -181,7 +183,7 @@ class Verifier:
             ]
             second = self._ask(rule, summary, note, again)
         except (LLMError, ValidationError) as exc:
-            ms = int((time.perf_counter() - started) * 1000)
+            ms = int((time.perf_counter() - started) * 1000) + self._replayed_ms
             return Verification(
                 "unverified", "", f"verifier unavailable: {exc}", 0.0, ms, self.llm.model
             )
@@ -195,7 +197,10 @@ class Verifier:
         prompt = PROMPT.format(
             order=rule.text, summary=summary, frames_note=note, question=rule.question
         )
-        return _Verdict.model_validate(self.llm.ask(prompt, VERDICT_SCHEMA, images))
+        answer = self.llm.ask(prompt, VERDICT_SCHEMA, images)
+        # A replayed answer arrives instantly; count the time the model really took.
+        self._replayed_ms += int(getattr(self.llm, "replayed_ms", 0))
+        return _Verdict.model_validate(answer)
 
     def _result(
         self, verdict: _Verdict, started: float, second_look: SecondLook = "none"
@@ -205,7 +210,7 @@ class Verifier:
             verdict.description.strip(),
             verdict.reason.strip(),
             verdict.confidence,
-            int((time.perf_counter() - started) * 1000),
+            int((time.perf_counter() - started) * 1000) + self._replayed_ms,
             self.llm.model,
             second_look,
         )

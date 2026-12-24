@@ -208,7 +208,13 @@ def to_markdown(result: dict[str, Any]) -> str:
     lines = [
         f"Model: `{result['model']}`. Cases: {result['cases']}. "
         f"Vision-model calls: {result['model_calls']} over {result['frames']} frames. "
-        f"Median verification time: {result['verify_ms_median'] / 1000:.1f} s.",
+        f"Median verification time: {result['verify_ms_median'] / 1000:.1f} s."
+        + (
+            f" {result['answers_replayed']} of the model's answers were replayed from a "
+            f"recording and {result['answers_asked']} were asked fresh."
+            if result.get("answers_replayed")
+            else ""
+        ),
         "",
         "| Stage | Correct alerts | False alarms | Missed | Correctly quiet | Precision | Recall |",
         "|---|---|---|---|---|---|---|",

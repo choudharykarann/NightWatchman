@@ -18,7 +18,7 @@ from . import __version__
 from .alerts import ConsoleNotifier, Notifier, TelegramNotifier, WebhookNotifier
 from .assets import CLIPS, DETECTOR, fetch
 from .config import Settings
-from .llm import LLM, OllamaLLM
+from .llm import LLM, OllamaLLM, RecordedLLM
 from .orders import OrdersError, Rule, load_rules
 from .pipeline import Watcher
 from .sources import is_live, open_source
@@ -91,6 +91,25 @@ def _print_rejected(event: Event) -> None:
         console.print(
             f"[dim]rejected {event.at[11:19]}  {event.trigger} -> {event.description} "
             f"({event.reason})[/]"
+        )
+
+
+FreshOpt = Annotated[
+    bool, typer.Option("--fresh", help="Ask the model again instead of replaying its answers.")
+]
+
+
+def _recorded(settings: Settings, path: Path, fresh: bool, offline: bool = False) -> LLM:
+    """The model, behind a recording of its past answers unless ``fresh``."""
+    llm = settings.make_llm()
+    return llm if fresh else RecordedLLM(llm, path, offline=offline)
+
+
+def _replay_note(llm: LLM | None) -> None:
+    if isinstance(llm, RecordedLLM) and llm.hits:
+        console.print(
+            f"[dim]{llm.hits} answers replayed from {llm.path}, {llm.misses} asked of the "
+            "model. Times shown are what the model originally took. --fresh asks again.[/]"
         )
 
 
@@ -178,10 +197,12 @@ def replay(
     render: Annotated[
         Path | None, typer.Option(help="Also write an annotated video of the run (.mp4).")
     ] = None,
+    fresh: FreshOpt = False,
 ) -> None:
     """Run the orders over a recorded clip. Same clip in, same events out."""
     settings = Settings.from_env()
-    llm = settings.make_llm() if verify else None
+    answers = settings.data_dir / "model-answers.jsonl"
+    llm = _recorded(settings, answers, fresh) if verify else None
     rules, zones = _load(orders, settings, llm)
     from .verify import Verifier
 
@@ -218,6 +239,7 @@ def replay(
         f"({s['unverified']} unverified), {s['rejected']} rejected by the vision model, "
         f"{s['patrol_clear']} patrol checks clear."
     )
+    _replay_note(llm)
     if json_out is not None:
         json_out.write_text(json.dumps([e.to_dict() for e in watcher.events], indent=2) + "\n")
     if save:
@@ -445,6 +467,10 @@ def bench(
 def eval_cmd(
     manifest: Annotated[Path, typer.Argument(help="Eval cases file.")] = Path("evals/cases.yaml"),
     out: Annotated[Path, typer.Option(help="Where to write results.")] = Path("evals/results"),
+    fresh: FreshOpt = False,
+    offline: Annotated[
+        bool, typer.Option(help="Never call the model: recorded answers only.")
+    ] = False,
 ) -> None:
     """Measure false alarms with and without the vision verifier."""
     from .evals import run_eval, to_markdown
@@ -456,12 +482,16 @@ def eval_cmd(
         got = "alert" if o.alerted else "quiet"
         console.print(f"{mark} {o.id:<20} {got:<6} ({o.model_calls} model calls)")
 
-    result = run_eval(manifest, _detector(settings), settings.make_llm(), on_case=progress)
+    llm = _recorded(settings, manifest.parent / "model-answers.jsonl", fresh, offline)
+    result = run_eval(manifest, _detector(settings), llm, on_case=progress)
+    if isinstance(llm, RecordedLLM):
+        result["answers_replayed"], result["answers_asked"] = llm.hits, llm.misses
     out.mkdir(parents=True, exist_ok=True)
     (out / "latest.json").write_text(json.dumps(result, indent=2) + "\n")
     markdown = to_markdown(result)
     (out / "latest.md").write_text(markdown)
     console.print(markdown)
+    _replay_note(llm)
 
 
 @app.callback(invoke_without_command=True)

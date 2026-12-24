@@ -54,6 +54,7 @@ class Outcome:
     expect: bool
     triggered: bool
     alerted: bool
+    alerted_first_look: bool  # what a single look would have done
     triggers: int
     model_calls: int
     verify_ms_median: int
@@ -124,10 +125,14 @@ def run_case(
     )  # fmt: skip
     stats = watcher.run(open_source(str(root / case.clip), fps=fps))
     alerted = any(e.status != "rejected" for e in watcher.events)
+    first_look = any(
+        e.status != "rejected" or e.second_look == "overturned" for e in watcher.events
+    )
     said = [f"[{e.status}] {e.description}" for e in watcher.events]
     return Outcome(
         id=case.id, clip=case.clip, order=case.order, kind=rule.kind, expect=case.expect,
-        triggered=stats.triggers > 0, alerted=alerted, triggers=stats.triggers,
+        triggered=stats.triggers > 0, alerted=alerted, alerted_first_look=first_look,
+        triggers=stats.triggers,
         model_calls=stats.model_calls, verify_ms_median=int(stats.summary()["verify_ms_median"]),
         frames=stats.frames, detector_runs=stats.detector_runs, said=said[:6],
     )  # fmt: skip
@@ -156,6 +161,7 @@ def summarise(outcomes: list[Outcome], model: str, seconds: float) -> dict[str, 
         "cases": len(outcomes),
         "wall_seconds": round(seconds, 1),
         "baseline": score([(o.expect, o.triggered) for o in detectable]),
+        "first_look": score([(o.expect, o.alerted_first_look) for o in detectable]),
         "verified": score([(o.expect, o.alerted) for o in detectable]),
         "patrol": score([(o.expect, o.alerted) for o in patrol]),
         "frames": frames,
@@ -202,17 +208,19 @@ def to_markdown(result: dict[str, Any]) -> str:
         "| Stage | Correct alerts | False alarms | Missed | Correctly quiet | Precision | Recall |",
         "|---|---|---|---|---|---|---|",
         row("Detector + rules only", result["baseline"]),
-        row("With vision verifier", result["verified"]),
+        row("Verifier, single look", result["first_look"]),
+        row("Verifier, with second look", result["verified"]),
         row("Patrol orders (fire/smoke)", result["patrol"]),
         "",
-        "| Case | Order | Expected | Detector | Verified | Result |",
-        "|---|---|---|---|---|---|",
+        "| Case | Order | Expected | Detector | First look | Final | Result |",
+        "|---|---|---|---|---|---|---|",
     ]
     for o in result["outcomes"]:
         ok = "ok" if o["alerted"] == o["expect"] else "**WRONG**"
         yes = {True: "alert", False: "quiet"}
+        detector = "n/a" if o["kind"] == "patrol" else yes[o["triggered"]]
         lines.append(
-            f"| `{o['id']}` | {o['order']} | {yes[o['expect']]} | {yes[o['triggered']]} "
-            f"| {yes[o['alerted']]} | {ok} |"
+            f"| `{o['id']}` | {o['order']} | {yes[o['expect']]} | {detector} "
+            f"| {yes[o['alerted_first_look']]} | {yes[o['alerted']]} | {ok} |"
         )
     return "\n".join(lines) + "\n"

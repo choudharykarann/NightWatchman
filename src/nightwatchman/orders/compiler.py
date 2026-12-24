@@ -23,7 +23,7 @@ from ..llm import LLM, LLMError
 from .schema import Hours, Rule, Zones
 
 # Bump when the prompt or schema changes meaning, to invalidate old lock entries.
-COMPILER_VERSION = 1
+COMPILER_VERSION = 2
 
 
 class OrdersError(ValueError):
@@ -143,13 +143,17 @@ Fill the fields:
 - min_seconds: how long the condition must last. 0 if the order gives no duration.
 - min_count: how many objects are needed. "more than 3 people" means 4. Default 1.
 - question: one yes/no question, answerable by looking at a few frames, that is YES
-  exactly when the order is violated. Be specific and literal.
+  exactly when the order is violated. It must repeat every detail of the order
+  that the detector cannot see: colours, clothing, what someone is doing. Never
+  drop a detail: "a red car" must stay "a red car", not "a car".
 
 Examples:
 Order: Alert me if anyone is in the parking lot after 11pm for more than 2 minutes.
 {{"kind":"presence","objects":["person"],"zone":null,"hours_start":"23:00","hours_end":"06:00","min_seconds":120,"min_count":1,"question":"Is there a person in the parking lot?"}}
 Order: Tell me if someone is not wearing a helmet.
 {{"kind":"presence","objects":["person"],"zone":null,"hours_start":null,"hours_end":null,"min_seconds":0,"min_count":1,"question":"Is any person visible who is not wearing a helmet?"}}
+Order: Tell me if a red truck parks here.
+{{"kind":"presence","objects":["truck"],"zone":null,"hours_start":null,"hours_end":null,"min_seconds":0,"min_count":1,"question":"Is there a red truck parked in the scene?"}}
 Order: Smoke or fire anywhere, immediately.
 {{"kind":"patrol","objects":[],"zone":null,"hours_start":null,"hours_end":null,"min_seconds":0,"min_count":1,"question":"Is there visible fire or smoke in the scene?"}}
 Order: A bag left alone for a minute.

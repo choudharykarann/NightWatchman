@@ -234,9 +234,9 @@ class Watcher:
     def _verify(self, job: _Job) -> Verification:
         if self.verifier is None:
             return Verification("unverified", "", "no verifier configured", 0.0, 0, "")
-        self.stats.model_calls += 1
         trigger = job.trigger
         result = self.verifier.verify(trigger.rule, trigger.summary, job.frames, trigger.boxes)
+        self.stats.model_calls += 1 if result.second_look == "none" else 2
         self.stats.verify_ms.append(result.ms)
         return result
 
@@ -261,6 +261,7 @@ class Watcher:
             confidence=result.confidence,
             verify_ms=result.ms,
             model=result.model,
+            second_look=result.second_look,
             boxes=[list(b) for b in trigger.boxes],
         )
         thumb_path: Path | None = None

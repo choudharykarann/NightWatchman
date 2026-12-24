@@ -166,6 +166,45 @@ def test_broken_model_means_unverified_not_silent(answer: object) -> None:
     assert "verifier unavailable" in result.reason
 
 
+def test_confirmation_is_checked_again_on_a_close_up() -> None:
+    llm = FakeLLM(CONFIRM, CONFIRM)
+    result = Verifier(llm).verify(make_rule(), "person for 2s", [FRAME, FRAME], [(10, 10, 50, 90)])
+    assert (result.status, result.second_look) == ("confirmed", "agreed")
+    assert [n for _, n in llm.calls] == [2, 2]  # frames, then scene + close-up
+    assert "close-up" in llm.calls[1][0]
+
+
+def test_second_look_can_overturn_a_confirmation() -> None:
+    llm = FakeLLM(CONFIRM, REJECT)
+    result = Verifier(llm).verify(make_rule(), "person for 2s", [FRAME], [(10, 10, 50, 90)])
+    assert (result.status, result.second_look) == ("rejected", "overturned")
+    assert result.reason.startswith("Confirmed at first, rejected on a closer look")
+
+
+def test_rejections_and_boxless_patrol_checks_get_one_look_only() -> None:
+    llm = FakeLLM(REJECT)
+    assert Verifier(llm).verify(make_rule(), "s", [FRAME], [(10, 10, 50, 90)]).second_look == "none"
+    assert len(llm.calls) == 1
+    llm = FakeLLM(CONFIRM)
+    assert Verifier(llm).verify(make_rule(), "patrol", [FRAME]).second_look == "none"
+    assert len(llm.calls) == 1
+    llm = FakeLLM(CONFIRM)
+    quick = Verifier(llm, second_look=False)
+    assert quick.verify(make_rule(), "s", [FRAME], [(10, 10, 50, 90)]).status == "confirmed"
+    assert len(llm.calls) == 1
+
+
+def test_close_up_covers_the_subjects_and_stays_inside_the_frame() -> None:
+    from nightwatchman.verify import close_up
+
+    crop = close_up(FRAME, [(600, 400, 640, 480)])  # subject in the bottom-right corner
+    h, w = crop.shape[:2]
+    assert 0 < w <= 640 and 0 < h <= 480
+    assert w >= 640 // 6 and h >= 480 // 6  # never a postage stamp
+    both = close_up(FRAME, [(0, 0, 40, 80), (600, 400, 640, 480)])
+    assert both.shape[:2] == (480, 640)  # two far-apart subjects: the whole frame
+
+
 def test_verdict_schema_puts_description_before_verdict() -> None:
     assert list(VERDICT_SCHEMA["properties"]) == ["description", "reason", "verdict", "confidence"]
 

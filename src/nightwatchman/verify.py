@@ -22,6 +22,7 @@ from .orders.schema import Rule
 from .types import Frame
 
 Status = Literal["confirmed", "rejected", "unverified"]
+SecondLook = Literal["none", "agreed", "overturned"]
 
 # Property order matters: with constrained decoding the model writes fields in
 # this order, so it must describe what it sees before it commits to a verdict.
@@ -44,7 +45,9 @@ Standing order: "{order}"
 What the automatic detector reported: {summary}
 {frames_note}
 
-Question to answer from the frames: {question}
+The same order as a yes/no question: {question}
+The standing order is what counts. If the question leaves out a detail the
+order has (a colour, an item of clothing, an action), judge by the order.
 
 Fill in, in this order:
 - description: ONE short sentence, at most 25 words, telling the owner what is
@@ -52,8 +55,9 @@ Fill in, in this order:
   who or what, clothing or colour, where. Do not mention frames, outlines, the
   camera or the detector. Do not guess who anyone is.
 - reason: one short sentence explaining your verdict.
-- verdict: "confirm" if the answer to the question is clearly YES and the owner
-  should be alerted now; "reject" if it is NO or the frames do not clearly show it.
+- verdict: "confirm" only if the frames clearly show the standing order being
+  violated, every detail of it, and the owner should be alerted now; "reject"
+  if not, or if the frames do not clearly show it.
 - confidence: 0 to 1.
 """
 
@@ -73,6 +77,7 @@ class Verification:
     confidence: float
     ms: int
     model: str
+    second_look: SecondLook = "none"
 
 
 def encode_jpeg(frame: Frame, max_side: int = 768, quality: int = 80) -> bytes:
@@ -96,11 +101,34 @@ def outline(frame: Frame, boxes: Sequence[Box]) -> Frame:
     return out
 
 
+def close_up(frame: Frame, boxes: Sequence[Box], margin: float = 1.8) -> Frame:
+    """Crop the frame around the union of the subject boxes, with margin."""
+    h, w = frame.shape[:2]
+    x1 = min(b[0] for b in boxes)
+    y1 = min(b[1] for b in boxes)
+    x2 = max(b[2] for b in boxes)
+    y2 = max(b[3] for b in boxes)
+    cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
+    half_w = max((x2 - x1) * margin / 2, w / 6)
+    half_h = max((y2 - y1) * margin / 2, h / 6)
+    left, right = int(max(0, cx - half_w)), int(min(w, cx + half_w))
+    top, bottom = int(max(0, cy - half_h)), int(min(h, cy + half_h))
+    return frame[top:bottom, left:right]
+
+
 class Verifier:
-    def __init__(self, llm: LLM, *, max_side: int = 768, context_side: int = 448) -> None:
+    def __init__(
+        self,
+        llm: LLM,
+        *,
+        max_side: int = 768,
+        context_side: int = 448,
+        second_look: bool = True,
+    ) -> None:
         self.llm = llm
         self.max_side = max_side  # the trigger frame: full detail
         self.context_side = context_side  # earlier frames: enough to show motion
+        self.second_look = second_look
 
     def verify(
         self, rule: Rule, summary: str, frames: Sequence[Frame], boxes: Sequence[Box] = ()
@@ -110,6 +138,12 @@ class Verifier:
         If the model is unreachable or answers nonsense the result is
         "unverified", and the caller still alerts: a security tool that goes
         silent when its model is down is worse than one that is sometimes noisy.
+
+        A confirmation is checked a second time on different evidence (the
+        trigger frame plus a close-up of the subject) before it becomes an
+        alert. Small models occasionally narrate an action that is not there;
+        asking again with a different view catches the one-off. Rejections are
+        not re-checked, so the extra call is only paid on would-be alerts.
         """
         if not frames:
             raise ValueError("verify() needs at least one frame")
@@ -123,25 +157,47 @@ class Verifier:
             note = f"You are shown {len(images)} frames in time order; the last is the trigger."
         if boxes:
             note += " The subject is outlined in yellow in the last frame."
-        prompt = PROMPT.format(
-            order=rule.text, summary=summary, frames_note=note, question=rule.question
-        )
 
         started = time.perf_counter()
         try:
-            verdict = _Verdict.model_validate(self.llm.ask(prompt, VERDICT_SCHEMA, images))
+            first = self._ask(rule, summary, note, images)
+            if first.verdict == "reject" or not boxes or not self.second_look:
+                return self._result(first, started)
+            note = (
+                "You are shown the scene at the moment of the trigger, then a close-up "
+                "of the subject from the same moment. Look carefully before answering."
+            )
+            again = [
+                encode_jpeg(frames[-1], self.max_side),
+                encode_jpeg(close_up(frames[-1], boxes), self.max_side),
+            ]
+            second = self._ask(rule, summary, note, again)
         except (LLMError, ValidationError) as exc:
             ms = int((time.perf_counter() - started) * 1000)
             return Verification(
                 "unverified", "", f"verifier unavailable: {exc}", 0.0, ms, self.llm.model
             )
-        ms = int((time.perf_counter() - started) * 1000)
-        status: Status = "confirmed" if verdict.verdict == "confirm" else "rejected"
+        if second.verdict == "confirm":
+            first.confidence = min(first.confidence, second.confidence)
+            return self._result(first, started, "agreed")
+        second.reason = f"Confirmed at first, rejected on a closer look: {second.reason}"
+        return self._result(second, started, "overturned")
+
+    def _ask(self, rule: Rule, summary: str, note: str, images: list[bytes]) -> _Verdict:
+        prompt = PROMPT.format(
+            order=rule.text, summary=summary, frames_note=note, question=rule.question
+        )
+        return _Verdict.model_validate(self.llm.ask(prompt, VERDICT_SCHEMA, images))
+
+    def _result(
+        self, verdict: _Verdict, started: float, second_look: SecondLook = "none"
+    ) -> Verification:
         return Verification(
-            status,
+            "confirmed" if verdict.verdict == "confirm" else "rejected",
             verdict.description.strip(),
             verdict.reason.strip(),
             verdict.confidence,
-            ms,
+            int((time.perf_counter() - started) * 1000),
             self.llm.model,
+            second_look,
         )

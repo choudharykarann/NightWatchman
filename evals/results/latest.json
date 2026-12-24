@@ -1,0 +1,580 @@
+{
+  "model": "qwen3-vl:4b",
+  "cases": 29,
+  "wall_seconds": 1374.2,
+  "baseline": {
+    "tp": 12,
+    "fp": 11,
+    "fn": 0,
+    "tn": 1,
+    "precision": 0.522,
+    "recall": 1.0
+  },
+  "verified": {
+    "tp": 12,
+    "fp": 2,
+    "fn": 0,
+    "tn": 10,
+    "precision": 0.857,
+    "recall": 1.0
+  },
+  "patrol": {
+    "tp": 1,
+    "fp": 0,
+    "fn": 0,
+    "tn": 4,
+    "precision": 1.0,
+    "recall": 1.0
+  },
+  "frames": 14806,
+  "model_calls": 119,
+  "verify_ms_median": 12359,
+  "outcomes": [
+    {
+      "id": "hardhat-missing",
+      "clip": "data/clips/worker-zone-detection.mp4",
+      "order": "Alert me if anyone on the floor is not wearing a hard hat.",
+      "kind": "presence",
+      "expect": false,
+      "triggered": true,
+      "alerted": false,
+      "triggers": 6,
+      "model_calls": 6,
+      "verify_ms_median": 2470,
+      "frames": 650,
+      "detector_runs": 625,
+      "said": [
+        "[rejected] A person in an orange vest and yellow hard hat is walking on the concrete floor with red markings.",
+        "[rejected] Worker in orange vest and yellow hard hat walking on concrete floor with red lines.",
+        "[rejected] Two individuals in orange vests and yellow hard hats are visible on the floor, both wearing hard hats.",
+        "[rejected] Two individuals in orange vests and yellow hard hats walk across the concrete floor in the warehouse area.",
+        "[rejected] Person in orange vest and yellow hard hat visible on floor, walking near red lines and columns.",
+        "[rejected] A person in an orange vest and yellow hard hat is standing on the floor."
+      ]
+    },
+    {
+      "id": "hivis-worker",
+      "clip": "data/clips/worker-zone-detection.mp4",
+      "order": "Alert me when a worker in a high-visibility vest walks onto the floor.",
+      "kind": "presence",
+      "expect": true,
+      "triggered": true,
+      "alerted": true,
+      "triggers": 3,
+      "model_calls": 3,
+      "verify_ms_median": 2517,
+      "frames": 650,
+      "detector_runs": 625,
+      "said": [
+        "[confirmed] Worker in orange high-visibility vest walking onto marked floor area.",
+        "[confirmed] Two workers in orange high-visibility vests enter the marked area on the concrete floor.",
+        "[confirmed] Worker in orange high-visibility vest and yellow helmet entering the marked area on the concrete floor."
+      ]
+    },
+    {
+      "id": "worker-lying-down",
+      "clip": "data/clips/worker-zone-detection.mp4",
+      "order": "Alert me if someone is lying on the ground.",
+      "kind": "presence",
+      "expect": false,
+      "triggered": true,
+      "alerted": false,
+      "triggers": 6,
+      "model_calls": 6,
+      "verify_ms_median": 2465,
+      "frames": 650,
+      "detector_runs": 625,
+      "said": [
+        "[rejected] A person in an orange vest and yellow helmet is walking upright in the warehouse area.",
+        "[rejected] Worker in orange vest and yellow helmet walking on concrete floor with red lines.",
+        "[rejected] Two workers in yellow hard hats and orange vests stand upright near a column in the warehouse floor.",
+        "[rejected] Two workers in orange vests and yellow helmets walking on concrete floor near pillars.",
+        "[rejected] Worker in yellow hard hat and orange vest standing near red lines on concrete floor.",
+        "[rejected] Worker in orange vest and yellow helmet standing near red lines on concrete floor."
+      ]
+    },
+    {
+      "id": "room-entered",
+      "clip": "data/clips/people-detection.mp4",
+      "order": "Alert me if anyone enters the room.",
+      "kind": "presence",
+      "expect": true,
+      "triggered": true,
+      "alerted": true,
+      "triggers": 2,
+      "model_calls": 2,
+      "verify_ms_median": 12958,
+      "frames": 298,
+      "detector_runs": 174,
+      "said": [
+        "[confirmed] A woman in a black top and grey skirt walks into the room from the bottom left.",
+        "[confirmed] Man in gray shirt and dark pants exits room, woman in black dress and man in white shirt and hat enter room through door."
+      ]
+    },
+    {
+      "id": "room-hat",
+      "clip": "data/clips/people-detection.mp4",
+      "order": "Alert me if someone wearing a hat comes in.",
+      "kind": "presence",
+      "expect": true,
+      "triggered": true,
+      "alerted": true,
+      "triggers": 3,
+      "model_calls": 3,
+      "verify_ms_median": 12359,
+      "frames": 298,
+      "detector_runs": 174,
+      "said": [
+        "[rejected] A woman in a black top and grey skirt walks through the room without a hat.",
+        "[rejected] Two people walking toward the camera; one wears a black shirt, the other a blue top and striped skirt.",
+        "[confirmed] Three people walking through a room with wooden floors; one wears a straw hat."
+      ]
+    },
+    {
+      "id": "room-ladder",
+      "clip": "data/clips/people-detection.mp4",
+      "order": "Alert me if someone is carrying a ladder.",
+      "kind": "presence",
+      "expect": false,
+      "triggered": true,
+      "alerted": false,
+      "triggers": 5,
+      "model_calls": 5,
+      "verify_ms_median": 3052,
+      "frames": 298,
+      "detector_runs": 174,
+      "said": [
+        "[rejected] A woman in a black top and grey skirt walks through the room, no ladder visible.",
+        "[rejected] Two people, one in black shirt and one in blue top with striped skirt, walking away from camera in empty room with wooden floor.",
+        "[rejected] Three people walking through a room with wooden floors and white walls; one in a plaid shirt, one in a black dress, one in a white shirt and hat.",
+        "[rejected] Three people walking in a room with wooden floors and white walls; one in a hat, one in a dress, one in a checkered shirt.",
+        "[rejected] A person in a light shirt and khaki pants is running across the room, no ladder visible."
+      ]
+    },
+    {
+      "id": "room-three-people",
+      "clip": "data/clips/people-detection.mp4",
+      "order": "Alert me if three or more people are in the room together.",
+      "kind": "presence",
+      "expect": true,
+      "triggered": true,
+      "alerted": true,
+      "triggers": 1,
+      "model_calls": 1,
+      "verify_ms_median": 12615,
+      "frames": 298,
+      "detector_runs": 174,
+      "said": [
+        "[confirmed] Three people, two in casual clothing and one in a hat, are walking together in the room."
+      ]
+    },
+    {
+      "id": "carpark-cyclist",
+      "clip": "data/clips/person-bicycle-car-detection.mp4",
+      "order": "Alert me if someone rides a bicycle through the car park.",
+      "kind": "presence",
+      "expect": true,
+      "triggered": true,
+      "alerted": true,
+      "triggers": 2,
+      "model_calls": 2,
+      "verify_ms_median": 13807,
+      "frames": 324,
+      "detector_runs": 187,
+      "said": [
+        "[rejected] A person in dark clothing and light pants walks through the car park, no bicycle present.",
+        "[confirmed] Person on bicycle moving through car park, wearing dark clothing, near parking lines."
+      ]
+    },
+    {
+      "id": "carpark-red-car",
+      "clip": "data/clips/person-bicycle-car-detection.mp4",
+      "order": "Alert me if a red car drives in.",
+      "kind": "presence",
+      "expect": false,
+      "triggered": true,
+      "alerted": false,
+      "triggers": 2,
+      "model_calls": 2,
+      "verify_ms_median": 12560,
+      "frames": 324,
+      "detector_runs": 187,
+      "said": [
+        "[rejected] White car moving toward parking spaces in the lot.",
+        "[rejected] A person walks near parking lines, a light blue car is stationary, and a bicycle is visible."
+      ]
+    },
+    {
+      "id": "carpark-white-car",
+      "clip": "data/clips/person-bicycle-car-detection.mp4",
+      "order": "Alert me if a white car drives in.",
+      "kind": "presence",
+      "expect": true,
+      "triggered": true,
+      "alerted": true,
+      "triggers": 2,
+      "model_calls": 2,
+      "verify_ms_median": 11793,
+      "frames": 324,
+      "detector_runs": 187,
+      "said": [
+        "[confirmed] A white car is driving into the parking lot, entering a marked space.",
+        "[confirmed] A light-colored car is driving through the parking lot, with a cyclist nearby and a person walking."
+      ]
+    },
+    {
+      "id": "carpark-dog",
+      "clip": "data/clips/person-bicycle-car-detection.mp4",
+      "order": "Alert me if someone is walking a dog.",
+      "kind": "presence",
+      "expect": false,
+      "triggered": true,
+      "alerted": false,
+      "triggers": 4,
+      "model_calls": 4,
+      "verify_ms_median": 11552,
+      "frames": 324,
+      "detector_runs": 187,
+      "said": [
+        "[rejected] A person in a dark top and light pants walks across the parking lot, no dog visible.",
+        "[rejected] A person on a bicycle moves across the parking lot; no dog present.",
+        "[rejected] A person in a light gray top and dark pants walks across the parking lot near the marked lines.",
+        "[rejected] A person on a bicycle is moving across the parking lot, no dog visible."
+      ]
+    },
+    {
+      "id": "shop-crowd",
+      "clip": "data/clips/store-aisle-detection.mp4",
+      "order": "Alert me if more than three people are in the aisle at once.",
+      "kind": "presence",
+      "expect": true,
+      "triggered": true,
+      "alerted": true,
+      "triggers": 3,
+      "model_calls": 3,
+      "verify_ms_median": 12060,
+      "frames": 561,
+      "detector_runs": 561,
+      "said": [
+        "[rejected] Three people in aisle: one in teal jacket, one in brown jacket, one in blue jacket, all near white dish stacks.",
+        "[confirmed] Four people in aisle: blue jacket, black coat, teal top, brown jacket. Shelves with white dishes.",
+        "[confirmed] Four people in aisle: man in black, woman in black, man in blue, woman in teal, all near shelves."
+      ]
+    },
+    {
+      "id": "shop-fallen",
+      "clip": "data/clips/store-aisle-detection.mp4",
+      "order": "Alert me if a customer has fallen on the floor.",
+      "kind": "presence",
+      "expect": false,
+      "triggered": true,
+      "alerted": false,
+      "triggers": 8,
+      "model_calls": 8,
+      "verify_ms_median": 12838,
+      "frames": 561,
+      "detector_runs": 561,
+      "said": [
+        "[rejected] A person in a brown jacket and yellow hat stands near shelves, not lying on the floor.",
+        "[rejected] A man in a brown jacket and yellow hat walks past stacked white dishes; a woman in a teal top with a ponytail follows him down the aisle.",
+        "[rejected] A woman in teal top and black pants reaches up to shelves; a man in brown jacket and yellow hat walks past; no one is lying on the floor.",
+        "[rejected] Two women, one in teal and one in brown, are working near stacked white ceramics; no one is lying on the floor.",
+        "[rejected] Woman in teal top and black pants reaches for stacked white dishes; others move around shelves.",
+        "[rejected] Woman in black coat walking, man in blue jacket, woman in teal shirt, and another person in brown jacket all moving normally through a warehouse aisle with white ceramic items."
+      ]
+    },
+    {
+      "id": "shop-helmet",
+      "clip": "data/clips/store-aisle-detection.mp4",
+      "order": "Alert me if someone is wearing a motorcycle helmet inside the shop.",
+      "kind": "presence",
+      "expect": false,
+      "triggered": true,
+      "alerted": false,
+      "triggers": 8,
+      "model_calls": 8,
+      "verify_ms_median": 3097,
+      "frames": 561,
+      "detector_runs": 561,
+      "said": [
+        "[rejected] A person in a tan hat and brown jacket is visible near the right shelf.",
+        "[rejected] Man in brown jacket and yellow hat walks through shop; no one wears motorcycle helmet.",
+        "[rejected] A person in a teal jacket reaches up to shelves; another in a brown jacket and a third in a green jacket are visible. No motorcycle helmets present.",
+        "[rejected] Two women and a man are in a store aisle; one wears a green jacket, another brown, and a third has a hat. No motorcycle helmets visible.",
+        "[rejected] A person in a green shirt is arranging items, another in a brown jacket walks, and a man in blue stands near shelves; no motorcycle helmets visible.",
+        "[rejected] Four people walking through the shop; none wearing motorcycle helmets."
+      ]
+    },
+    {
+      "id": "table-climb",
+      "clip": "data/clips/one-by-one-person-detection.mp4",
+      "order": "Alert me if someone climbs onto the table.",
+      "kind": "presence",
+      "expect": false,
+      "triggered": true,
+      "alerted": true,
+      "triggers": 7,
+      "model_calls": 7,
+      "verify_ms_median": 12982,
+      "frames": 1394,
+      "detector_runs": 1261,
+      "said": [
+        "[rejected] A person in a gray dress and dark shoes walks toward a round table in a room with wooden floors and white walls.",
+        "[rejected] A person in black clothing approaches a round table near a wall, moving toward it.",
+        "[confirmed] Person in black coat and jeans moves toward table, then climbs it near wall.",
+        "[rejected] A person in black clothing approaches a round table near a wall, no climbing observed.",
+        "[rejected] A person in a gray sweater and dark pants approaches a small round table near a wall.",
+        "[rejected] A person in a gray sweater and dark pants stands facing a white table in a room with wooden floors."
+      ]
+    },
+    {
+      "id": "table-visitor",
+      "clip": "data/clips/one-by-one-person-detection.mp4",
+      "order": "Alert me if anyone stands at the table.",
+      "kind": "presence",
+      "expect": true,
+      "triggered": true,
+      "alerted": true,
+      "triggers": 5,
+      "model_calls": 5,
+      "verify_ms_median": 12927,
+      "frames": 1394,
+      "detector_runs": 1261,
+      "said": [
+        "[confirmed] A person in a gray dress and dark shoes is standing near the table.",
+        "[confirmed] A person in black clothing stands at a table in a room with wooden floors and white walls.",
+        "[confirmed] Woman in black standing at a table in a room with wooden floors and white walls.",
+        "[confirmed] A person in a gray sweater and dark pants stands at a table in a room with wooden floors and white walls.",
+        "[confirmed] Man in gray shirt and blue jeans stands near table in room with wooden floor and white walls."
+      ]
+    },
+    {
+      "id": "road-vehicle",
+      "clip": "data/clips/car-detection.mp4",
+      "order": "Alert me if any vehicle drives through.",
+      "kind": "presence",
+      "expect": true,
+      "triggered": true,
+      "alerted": true,
+      "triggers": 1,
+      "model_calls": 1,
+      "verify_ms_median": 14636,
+      "frames": 189,
+      "detector_runs": 114,
+      "said": [
+        "[confirmed] A red car moves from the bottom of the frame to the center, then exits the view. A silver car remains stationary."
+      ]
+    },
+    {
+      "id": "road-pedestrian",
+      "clip": "data/clips/car-detection.mp4",
+      "order": "Alert me if a person walks through the car park.",
+      "kind": "presence",
+      "expect": false,
+      "triggered": false,
+      "alerted": false,
+      "triggers": 0,
+      "model_calls": 0,
+      "verify_ms_median": 0,
+      "frames": 189,
+      "detector_runs": 114,
+      "said": []
+    },
+    {
+      "id": "class-standing",
+      "clip": "data/clips/classroom.mp4",
+      "order": "Alert me if anyone is standing up while the others are seated.",
+      "kind": "presence",
+      "expect": true,
+      "triggered": true,
+      "alerted": true,
+      "triggers": 2,
+      "model_calls": 2,
+      "verify_ms_median": 14615,
+      "frames": 246,
+      "detector_runs": 246,
+      "said": [
+        "[rejected] Four individuals seated at tables in a room; all are seated, no one standing.",
+        "[confirmed] A person stands at a table while others sit; one wears a dark jacket, another a dark shirt, all in a classroom setting."
+      ]
+    },
+    {
+      "id": "class-fight",
+      "clip": "data/clips/classroom.mp4",
+      "order": "Alert me if people are fighting.",
+      "kind": "presence",
+      "expect": false,
+      "triggered": true,
+      "alerted": false,
+      "triggers": 2,
+      "model_calls": 2,
+      "verify_ms_median": 2978,
+      "frames": 246,
+      "detector_runs": 246,
+      "said": [
+        "[rejected] Four individuals seated at tables in a room; no visible fighting or physical contact between any people.",
+        "[rejected] A person stands at a table while others sit; no physical conflict observed."
+      ]
+    },
+    {
+      "id": "bottle-taken",
+      "clip": "data/clips/bottle-detection.mp4",
+      "order": "Alert me if someone takes a bottle off the table.",
+      "kind": "presence",
+      "expect": true,
+      "triggered": true,
+      "alerted": true,
+      "triggers": 2,
+      "model_calls": 2,
+      "verify_ms_median": 14707,
+      "frames": 298,
+      "detector_runs": 298,
+      "said": [
+        "[rejected] Three identical bottles with blue caps remain on the table; no person is seen moving or removing any.",
+        "[confirmed] A person in red shirt removes a bottle from the table, with two bottles remaining."
+      ]
+    },
+    {
+      "id": "entrance-group",
+      "clip": "data/clips/face-demographics-walking-and-pause.mp4",
+      "order": "Alert me if three or more people are standing together.",
+      "kind": "presence",
+      "expect": true,
+      "triggered": true,
+      "alerted": true,
+      "triggers": 1,
+      "model_calls": 1,
+      "verify_ms_median": 15835,
+      "frames": 546,
+      "detector_runs": 455,
+      "said": [
+        "[confirmed] Three people in dark clothing stand together in a hallway near a wall with a window."
+      ]
+    },
+    {
+      "id": "entrance-mask",
+      "clip": "data/clips/face-demographics-walking-and-pause.mp4",
+      "order": "Alert me if someone is wearing a mask over their face.",
+      "kind": "presence",
+      "expect": false,
+      "triggered": true,
+      "alerted": false,
+      "triggers": 6,
+      "model_calls": 6,
+      "verify_ms_median": 15132,
+      "frames": 546,
+      "detector_runs": 455,
+      "said": [
+        "[rejected] A man in a blue shirt and jeans walks down a hallway with white walls and a hanging light; no mask visible.",
+        "[rejected] A woman in a white dress walks down the hallway; no mask visible on her face.",
+        "[rejected] Two people walking down a hallway; both visible without masks, wearing dresses and vests.",
+        "[rejected] Three people walking down a hallway; two women and one man visible, no masks on faces.",
+        "[rejected] Three people walking in an office hallway; two women and one man, all visible without masks.",
+        "[rejected] A woman in a black dress and light cardigan walks down a hallway with white walls and a hanging light."
+      ]
+    },
+    {
+      "id": "path-lying",
+      "clip": "data/clips/vtest.avi",
+      "order": "Alert me if someone is lying on the grass.",
+      "kind": "presence",
+      "expect": false,
+      "triggered": true,
+      "alerted": true,
+      "triggers": 9,
+      "model_calls": 9,
+      "verify_ms_median": 15297,
+      "frames": 795,
+      "detector_runs": 795,
+      "said": [
+        "[rejected] Three individuals walking on pavement; no one lying on grass. All wearing dark clothing.",
+        "[rejected] Three people walking on pavement; one person in red jacket holding paper, another in black coat, and two others near sign. No one lying on grass.",
+        "[confirmed] A person in dark clothing is lying on the grass near the edge of the paved area.",
+        "[confirmed] A person in dark clothing is lying on the grass near the edge of the paved area.",
+        "[rejected] A person in black coat and blue jeans is walking on the grass, not lying down.",
+        "[rejected] A person in black coat and blue jeans is walking on the grass, not lying down."
+      ]
+    },
+    {
+      "id": "fire-real",
+      "clip": "data/clips/house-fire-jlagran.webm",
+      "order": "Smoke or fire anywhere, immediately.",
+      "kind": "patrol",
+      "expect": true,
+      "triggered": true,
+      "alerted": true,
+      "triggers": 5,
+      "model_calls": 5,
+      "verify_ms_median": 5936,
+      "frames": 1087,
+      "detector_runs": 1087,
+      "said": [
+        "[confirmed] Firefighting crew in orange gear spraying water at a burning building with flames and smoke visible.",
+        "[confirmed] Fire visible at building entrance with flames and smoke; firefighters in orange uniforms responding on street.",
+        "[confirmed] Yellow bus on fire with thick smoke, people nearby; one person spraying water.",
+        "[confirmed] Yellow vehicle on fire with smoke, people gathered nearby, one filming on phone.",
+        "[confirmed] Fire truck spraying water on burning vehicle near closed shop with graffiti, firefighters in orange uniforms visible."
+      ]
+    },
+    {
+      "id": "fire-shop",
+      "clip": "data/clips/store-aisle-detection.mp4",
+      "order": "Smoke or fire anywhere, immediately.",
+      "kind": "patrol",
+      "expect": false,
+      "triggered": true,
+      "alerted": false,
+      "triggers": 7,
+      "model_calls": 7,
+      "verify_ms_median": 6119,
+      "frames": 561,
+      "detector_runs": 561,
+      "said": []
+    },
+    {
+      "id": "fire-classroom",
+      "clip": "data/clips/classroom.mp4",
+      "order": "Smoke or fire anywhere, immediately.",
+      "kind": "patrol",
+      "expect": false,
+      "triggered": true,
+      "alerted": false,
+      "triggers": 4,
+      "model_calls": 4,
+      "verify_ms_median": 6551,
+      "frames": 246,
+      "detector_runs": 246,
+      "said": []
+    },
+    {
+      "id": "fire-room",
+      "clip": "data/clips/people-detection.mp4",
+      "order": "Smoke or fire anywhere, immediately.",
+      "kind": "patrol",
+      "expect": false,
+      "triggered": true,
+      "alerted": false,
+      "triggers": 5,
+      "model_calls": 5,
+      "verify_ms_median": 6727,
+      "frames": 298,
+      "detector_runs": 174,
+      "said": []
+    },
+    {
+      "id": "fire-warehouse",
+      "clip": "data/clips/worker-zone-detection.mp4",
+      "order": "Smoke or fire anywhere, immediately.",
+      "kind": "patrol",
+      "expect": false,
+      "triggered": true,
+      "alerted": false,
+      "triggers": 8,
+      "model_calls": 8,
+      "verify_ms_median": 6943,
+      "frames": 650,
+      "detector_runs": 625,
+      "said": []
+    }
+  ]
+}

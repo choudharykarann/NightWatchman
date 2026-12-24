@@ -46,7 +46,8 @@ def test_confirmed_trigger_becomes_one_alert(tmp_path: Path) -> None:
     w = watcher(FakeLLM(CONFIRM), store=store, notifiers=[Catch()], media_dir=tmp_path)
     stats = w.run(walk_through())
 
-    assert (stats.triggers, stats.model_calls, stats.confirmed) == (1, 1, 1)
+    # One trigger, two model calls: the confirmation and its second look.
+    assert (stats.triggers, stats.model_calls, stats.confirmed) == (1, 2, 1)
     assert len(alerts) == 1
     event = store.list()[0]
     assert event.status == "confirmed"

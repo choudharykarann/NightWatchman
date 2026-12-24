@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS events (
     confidence  REAL NOT NULL,
     verify_ms   INTEGER NOT NULL,
     model       TEXT NOT NULL,
+    second_look TEXT NOT NULL,          -- none | agreed | overturned
     boxes       TEXT NOT NULL,          -- JSON list of [x1, y1, x2, y2]
     thumb       TEXT,
     clip        TEXT
@@ -59,6 +60,7 @@ class Event:
     confidence: float = 0.0
     verify_ms: int = 0
     model: str = ""
+    second_look: str = "none"
     boxes: list[list[float]] = field(default_factory=list)
     thumb: str | None = None
     clip: str | None = None

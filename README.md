@@ -3,7 +3,7 @@
 **A night watchman for your cameras. Brief it in plain English; a vision model
 checks every alarm before it reaches you.**
 
-![The dashboard: live view, standing orders, and the alert feed](docs/dashboard.png)
+![The dashboard: live view, standing orders, and the alert feed](docs/dashboard.jpg)
 
 Most camera alerts get muted within a week, because "motion detected" and
 "person detected" are not what anyone asked for. You asked whether someone is
@@ -20,10 +20,10 @@ orders:
 and answers with one sentence and a clip, only when the order was actually
 violated:
 
-> **ALERT 14:00:35** Two workers in yellow hard hats and orange vests walk
-> together on the concrete floor marked with red lines.
+> **ALERT 14:00:35** Two workers in orange vests and yellow hard hats are
+> standing together on the concrete floor.
 
-On the same clip it looked at six people for the hard-hat order, said no six
+On the same clip the hard-hat order triggered six times. It said no six
 times, and kept each refusal with its reason so you can check its work.
 
 ## How it works
@@ -101,8 +101,8 @@ grid.
 
 | Order | Kind | Watches for | Verifier is asked |
 |---|---|---|---|
-| Alert me if anyone on the floor is not wearing a hard hat. | presence | person for 1s | Is any person visible on the floor who is not wearing a hard hat? |
-| Tell me when two or more workers are on the floor together. | presence | 2+ person for 1s | Are there two or more people visible together in the scene? |
+| Alert me if anyone on the floor is not wearing a hard hat. | presence | person for 1s | Is there a person on the floor who is not wearing a hard hat? |
+| Tell me when two or more workers are on the floor together. | presence | 2+ person for 1s | Are there two or more people visible together on the floor? |
 | Smoke or fire anywhere, immediately. | patrol | scene, every 10s | Is there visible fire or smoke in the scene? |
 
 ## Results
@@ -173,8 +173,9 @@ order fires, it fails.
 
 ## Limits
 
-Single camera per process. COCO classes at the trigger stage. Between 2 and
-17 seconds from trigger to alert on a laptop, depending on load. No dashboard login and no retention
+Single camera per process. COCO classes at the trigger stage. A rejection
+takes 2 to 5 seconds on a laptop; a confirmed alert takes two looks, about 20
+seconds, and longer under load. No dashboard login and no retention
 policy yet. The full list, including what has not been tested, is in
 [DESIGN.md](DESIGN.md#known-limits).
 

@@ -20,7 +20,7 @@ with a vision-language model, and spends that model's time carefully.
 ```
 every frame      motion gate            < 1 ms      frame differencing
 moving frames    detector + tracker     ~40 ms      YOLOX-S on CPU
-rule triggers    vision model           2-17 s      local 4B model
+rule triggers    vision model           2-20 s      local 4B model
 ```
 
 A vision-language model takes seconds per look. A camera produces 25 frames a
@@ -83,7 +83,8 @@ On the 29 eval cases this took false alarms from 3 to 1 without losing a real
 alert. It did not fix small, blurry subjects: a close-up of twenty pixels is
 still twenty pixels.
 
-*Cost:* a real alert takes two model calls instead of one, and a real event the
+*Cost:* a real alert takes two model calls instead of one (about 20 s end to
+end on a laptop, measured on the warehouse example), and a real event the
 model sees only once in two looks is dropped. The eval shows no such miss, but
 29 cases cannot rule it out. `Verifier(second_look=False)` turns it off.
 

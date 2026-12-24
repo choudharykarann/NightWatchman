@@ -125,6 +125,40 @@ function card(event) {
   return item;
 }
 
+// The owner's judgement of a verdict. Reviewed events become regression cases
+// (`nwm feedback`), so every correction makes the next change safer.
+function feedbackRow(event) {
+  const row = el("div", "feedback");
+  row.append(el("span", "", "Was this the right call?"));
+  const buttons = { right: el("button", "", "Right"), wrong: el("button", "", "Wrong") };
+  const note = el("span", "feedback-note");
+  const paint = () => {
+    for (const [verdict, button] of Object.entries(buttons)) {
+      button.setAttribute("aria-pressed", String(event.feedback === verdict));
+    }
+    note.textContent = event.feedback ? "Saved. It becomes a test case with `nwm feedback`." : "";
+  };
+  for (const [verdict, button] of Object.entries(buttons)) {
+    button.type = "button";
+    button.addEventListener("click", async () => {
+      const next = event.feedback === verdict ? null : verdict;
+      const response = await fetch(`/api/events/${event.id}/feedback`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ verdict: next }),
+      });
+      if (response.ok) {
+        event.feedback = next;
+        paint();
+      }
+    });
+    row.append(button);
+  }
+  row.append(note);
+  paint();
+  return row;
+}
+
 async function refreshFeed() {
   const params = new URLSearchParams({ limit: "150" });
   if (state.status) params.set("status", state.status);
@@ -187,6 +221,7 @@ function openDetail(id) {
   ];
   for (const [k, v] of rows) facts.append(el("dt", "", k), el("dd", "", v));
   text.append(facts);
+  if (event.kind !== "tamper") text.append(feedbackRow(event));
   nodes.push(text);
   body.replaceChildren(...nodes);
   $("detail").showModal();

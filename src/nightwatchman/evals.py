@@ -43,6 +43,7 @@ class Case:
     note: str = ""
     zones: Zones = field(default_factory=dict)
     at: str = "12:00"
+    rule: dict[str, Any] | None = None  # the exact compiled rule, when it is known
 
 
 @dataclass
@@ -92,6 +93,7 @@ def load_cases(path: str | Path) -> list[Case]:
                 note=raw.get("note", ""),
                 zones=zones,
                 at=str(raw.get("at", "12:00")),
+                rule=raw.get("rule"),
             )  # fmt: skip
         )
     return cases
@@ -103,7 +105,9 @@ def compile_cases(cases: list[Case], lock_path: Path, llm: LLM | None) -> dict[s
     rules: dict[str, Rule] = {}
     for case in cases:
         key = order_key(case.order, case.zones)
-        if key in locked:
+        if case.rule is not None:
+            rules[case.id] = Rule.model_validate(case.rule)
+        elif key in locked:
             rules[case.id] = Rule.model_validate(locked[key])
         elif llm is None:
             raise ValueError(f"case {case.id}: order not compiled and no model available")

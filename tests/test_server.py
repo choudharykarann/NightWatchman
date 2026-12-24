@@ -72,3 +72,17 @@ def test_live_view_is_404_without_a_camera_and_dashboard_is_served(client: TestC
 def test_media_cannot_escape_its_directory(client: TestClient) -> None:
     assert client.get("/media/../../etc/passwd").status_code == 404
     assert client.get("/media/%2e%2e/%2e%2e/etc/passwd").status_code == 404
+
+
+def test_feedback_is_saved_cleared_and_validated(client: TestClient) -> None:
+    assert client.post("/api/events/1/feedback", json={"verdict": "wrong"}).json() == {
+        "id": 1,
+        "feedback": "wrong",
+    }
+    assert client.get("/api/events/1").json()["feedback"] == "wrong"
+    assert client.post("/api/events/1/feedback", json={"verdict": None}).status_code == 200
+    assert client.get("/api/events/1").json()["feedback"] is None
+    assert client.post("/api/events/1/feedback", json={"verdict": "maybe"}).status_code == 422
+    assert client.post("/api/events/999/feedback", json={"verdict": "right"}).status_code == 404
+    # A form post from another site (no JSON body) must not be able to change anything.
+    assert client.post("/api/events/1/feedback", data={"verdict": "wrong"}).status_code == 422

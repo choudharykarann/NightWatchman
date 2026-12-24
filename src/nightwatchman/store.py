@@ -32,6 +32,7 @@ CREATE TABLE IF NOT EXISTS events (
     second_look TEXT NOT NULL,          -- none | agreed | overturned
     boxes       TEXT NOT NULL,          -- JSON list of [x1, y1, x2, y2]
     thumb       TEXT,
+    feedback    TEXT,                   -- right | wrong, set by the owner
     clip        TEXT
 );
 CREATE INDEX IF NOT EXISTS events_status_id ON events (status, id);
@@ -64,6 +65,7 @@ class Event:
     boxes: list[list[float]] = field(default_factory=list)
     thumb: str | None = None
     clip: str | None = None
+    feedback: str | None = None  # the owner's judgement of the verdict: right | wrong
     id: int | None = None
 
     def to_dict(self) -> dict[str, Any]:
@@ -86,13 +88,15 @@ class Store:
         self._lock = threading.Lock()
         with self._lock:
             self._db.executescript("PRAGMA journal_mode=WAL;" + SCHEMA)
-            # Databases written before the second look existed lack its column.
+            # Databases written by older versions lack the newer columns.
             columns = {row["name"] for row in self._db.execute("PRAGMA table_info(events)")}
-            if "second_look" not in columns:
-                self._db.execute(
-                    "ALTER TABLE events ADD COLUMN second_look TEXT NOT NULL DEFAULT 'none'"
-                )
-                self._db.commit()
+            for name, ddl in (
+                ("second_look", "TEXT NOT NULL DEFAULT 'none'"),
+                ("feedback", "TEXT"),
+            ):
+                if name not in columns:
+                    self._db.execute(f"ALTER TABLE events ADD COLUMN {name} {ddl}")
+            self._db.commit()
 
     def add(self, event: Event) -> Event:
         row = event.to_dict()
@@ -109,6 +113,36 @@ class Store:
         with self._lock, self._db:
             self._db.execute("UPDATE events SET clip = ? WHERE id = ?", (clip, event_id))
 
+    def set_feedback(self, event_id: int, verdict: str | None) -> bool:
+        """Record whether the owner agrees with a verdict. False if no such event."""
+        with self._lock, self._db:
+            cur = self._db.execute(
+                "UPDATE events SET feedback = ? WHERE id = ?", (verdict, event_id)
+            )
+            return cur.rowcount > 0
+
+    def reviewed(self) -> list[Event]:
+        """Every event the owner has judged, oldest first."""
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT * FROM events WHERE feedback IS NOT NULL ORDER BY id"
+            ).fetchall()
+        return [self._event(r) for r in rows]
+
+    def search_any(self, words: list[str], limit: int = 30) -> list[Event]:
+        """Events matching any of the words, best match first (for questions, not filters)."""
+        terms = ["".join(ch for ch in w if ch.isalnum()) for w in words]
+        match = " OR ".join(f'"{w}"*' for w in terms if w)
+        if not match:
+            return []
+        sql = (
+            "SELECT e.* FROM events e JOIN events_fts f ON f.rowid = e.id "
+            "WHERE events_fts MATCH ? ORDER BY bm25(events_fts) LIMIT ?"
+        )
+        with self._lock:
+            rows = self._db.execute(sql, (match, limit)).fetchall()
+        return [self._event(r) for r in rows]
+
     def get(self, event_id: int) -> Event | None:
         with self._lock:
             row = self._db.execute("SELECT * FROM events WHERE id = ?", (event_id,)).fetchone()
@@ -121,11 +155,15 @@ class Store:
         query: str | None = None,
         after_id: int = 0,
         limit: int = 100,
+        since: str | None = None,
     ) -> list[Event]:
         """Newest first. ``query`` is free text matched against descriptions and orders."""
         where: list[str] = ["e.id > ?"]
         params: list[int | str] = [after_id]
         join = ""
+        if since:
+            where.append("e.at >= ?")
+            params.append(since)
         if status == "alert":  # everything the owner was told about
             where.append("e.status != 'rejected'")
         elif status:

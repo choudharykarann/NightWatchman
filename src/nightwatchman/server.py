@@ -5,11 +5,12 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 
 from . import __version__
 from .orders.schema import Rule, Zones
@@ -17,6 +18,10 @@ from .pipeline import Watcher
 from .store import Store
 
 WEB_DIR = Path(__file__).parent / "web"
+
+
+class Feedback(BaseModel):
+    verdict: Literal["right", "wrong"] | None
 
 
 def create_app(
@@ -61,6 +66,13 @@ def create_app(
         if found is None:
             raise HTTPException(404, "no such event")
         return found.to_dict()
+
+    @app.post("/api/events/{event_id}/feedback")
+    def feedback(event_id: int, body: Feedback) -> dict[str, Any]:
+        """The owner says whether a verdict was right. Reviewed events become eval cases."""
+        if not store.set_feedback(event_id, body.verdict):
+            raise HTTPException(404, "no such event")
+        return {"id": event_id, "feedback": body.verdict}
 
     @app.get("/live.mjpg")
     async def live_view() -> StreamingResponse:

@@ -43,6 +43,7 @@ ignore = ["B008"]  # typer uses call-in-default by design
 [tool.ruff.lint.per-file-ignores]
 # The compiler prompt holds one-line JSON examples that must not be wrapped.
 "src/nightwatchman/orders/compiler.py" = ["E501"]
+"src/nightwatchman/ask.py" = ["E501"]
 
 [tool.mypy]
 python_version = "3.11"

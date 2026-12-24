@@ -303,6 +303,93 @@ def grid(
     )
 
 
+def _print_answer(answer) -> None:  # type: ignore[no-untyped-def]
+    console.print(f"\n{answer.text}\n")
+    for e in answer.events:
+        mark = "[dim]no alert[/]" if e.status == "rejected" else "[bold red]ALERT[/]   "
+        console.print(f"  {mark} #{e.id} {e.at.replace('T', ' ')}  {e.description or e.trigger}")
+    if answer.considered:
+        console.print(
+            f"[dim]Answered from {answer.considered} log entries; no footage was re-watched. "
+            "Open an event in the dashboard to check its clip.[/]"
+        )
+
+
+@app.command()
+def ask(
+    question: Annotated[str, typer.Argument(help="What you want to know, in plain English.")],
+) -> None:
+    """Ask what the cameras saw. Answered from the event log, with the events cited."""
+    from .ask import ask as ask_log
+    from .llm import LLMError
+
+    settings = Settings.from_env()
+    store = Store(settings.data_dir / "events.db")
+    try:
+        _print_answer(ask_log(store, settings.make_llm(), question))
+    except LLMError as exc:
+        raise _fail(str(exc)) from exc
+
+
+@app.command()
+def report(
+    hours: Annotated[float, typer.Option(help="How far back the shift goes.")] = 12.0,
+) -> None:
+    """The handover: what happened while you were away."""
+    from .ask import report as shift_report
+    from .ask import shift_counts
+    from .llm import LLMError
+
+    settings = Settings.from_env()
+    store = Store(settings.data_dir / "events.db")
+    since = dt.datetime.now() - dt.timedelta(hours=hours)
+    events = store.list(since=since.isoformat(timespec="seconds"), limit=500)
+    c = shift_counts(events)
+    console.print(
+        f"[bold]Last {hours:g} hours:[/] {c['alerts']} alerts ({c['unverified']} unverified), "
+        f"{c['rejected']} false alarms stopped by the verifier, {c['tamper']} tamper alarms."
+    )
+    for order, n in sorted(c["by_order"].items(), key=lambda kv: -kv[1]):
+        console.print(f"  {n:>3} x  {order}")
+    try:
+        _print_answer(shift_report(store, settings.make_llm(), since))
+    except LLMError as exc:
+        console.print(f"[yellow]No written summary: {exc}[/]")
+
+
+@app.command()
+def feedback(
+    orders: OrdersOpt = Path("orders.yaml"),
+    out: Annotated[Path, typer.Option(help="Where to write the cases.")] = Path("evals/feedback"),
+) -> None:
+    """Turn the alerts you marked right or wrong into eval cases."""
+    from .feedback import export_cases, summary
+
+    settings = Settings.from_env()
+    store = Store(settings.data_dir / "events.db")
+    reviewed = store.reviewed()
+    if not reviewed:
+        console.print("Nothing reviewed yet. Open an event in the dashboard and mark it "
+                      "right or wrong.")  # fmt: skip
+        return
+    s = summary(reviewed)
+    judged = s["alerts_right"] + s["alerts_wrong"]
+    console.print(
+        f"You reviewed {len(reviewed)} events. Alerts: {s['alerts_right']} right, "
+        f"{s['alerts_wrong']} false alarms"
+        + (f" ({s['alerts_right'] / judged:.0%} precision on what you checked)" if judged else "")
+        + f". Rejections: {s['rejections_right']} right, {s['rejections_wrong']} missed events."
+    )
+    rules, zones = load_rules(orders, None) if orders.exists() else ([], {})
+    written, skipped = export_cases(store, settings.data_dir, out, rules, zones)
+    cases = out / "cases.yaml"
+    console.print(
+        f"Wrote {written} cases to {cases}"
+        + (f" ({skipped} skipped: no clip)" if skipped else "")
+        + f". Replay them with `nwm eval {cases} --out {out / 'results'}`."
+    )
+
+
 @app.command()
 def bench(
     clip: Annotated[Path | None, typer.Argument(help="Also measure on this clip.")] = None,

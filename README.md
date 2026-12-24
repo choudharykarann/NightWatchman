@@ -33,7 +33,7 @@ flowchart LR
     C[Camera / RTSP / file] --> M[Motion gate<br/>&lt;1 ms]
     M -->|scene changed| D[Detector + tracker<br/>~40 ms, CPU]
     D --> R[Rule engine<br/>zones, dwell, counts, hours]
-    R -->|trigger| V[Vision model<br/>~5 s, local]
+    R -->|trigger| V[Vision model<br/>seconds, local]
     V -->|confirm| A[Alert + clip<br/>Telegram / webhook]
     V -->|reject| L[Rejected log<br/>with the reason]
     O[Orders in English] -->|compiled once| K[(orders.lock.json)] --> R
@@ -107,7 +107,43 @@ grid.
 
 ## Results
 
-RESULTS_PLACEHOLDER
+Measured with `nwm eval` on 29 hand-labelled cases across 10 clips, on a
+fanless MacBook Air with a 4B local model (`qwen3-vl:4b`). Labels were written
+before the first run and not changed afterwards.
+
+| Stage | Correct alerts | False alarms | Missed | Precision | Recall |
+|---|---|---|---|---|---|
+| Detector + rules only | 12 | 11 | 0 | 0.52 | 1.00 |
+| + vision verifier, single look | 12 | 3 | 0 | 0.80 | 1.00 |
+| + second look on confirmations | 12 | 1 | 0 | 0.92 | 1.00 |
+
+The detector alone alerts on almost everything, because "a person is here" is
+all it can say. The verifier removed 10 of its 11 false alarms and dropped no
+real alert. The five fire/smoke patrol cases (one real fire, four scenes with
+none, including a warehouse full of orange vests) were all correct.
+
+What it cost: 145 model calls over 14,806 frames. Median verification time was
+17 s in this run, with calls back to back on a laptop that was thermally
+throttling; single calls on a cool machine took 2 to 5 s.
+
+Read these numbers for what they are:
+
+- **It is a small test, and not a held-out one.** The first run
+  ([run 1](evals/results/run1-baseline.md)) had two false alarms with a single
+  look. The second look and a prompt fix were added after seeing those errors,
+  then measured on the same 29 cases ([run 2](evals/results/run2-second-look.md)).
+- **The model is not perfectly repeatable.** Single-look false alarms were 2 in
+  run 1 and 3 in run 2, on different cases.
+- **One case is still wrong.** On a low-resolution, top-down view of a path, the
+  model twice said a small standing figure was "lying on the grass", and said so
+  again on the close-up. Small, blurry people are where it breaks.
+- **A bug the eval found.** The compiler turned "a red car drives in" into the
+  question "is there a car in motion?". The verifier still rejected the white
+  car, but only by luck. The compiler prompt now forbids dropping attributes.
+
+Every case, with the order, the expected answer and what each stage did, is in
+[`evals/results/`](evals/results/). The cases are in
+[`evals/cases.yaml`](evals/cases.yaml); add your own clips and rerun.
 
 ## Commands
 
@@ -137,8 +173,8 @@ order fires, it fails.
 
 ## Limits
 
-Single camera per process. COCO classes at the trigger stage. About five
-seconds from trigger to alert on a laptop. No dashboard login and no retention
+Single camera per process. COCO classes at the trigger stage. Between 2 and
+17 seconds from trigger to alert on a laptop, depending on load. No dashboard login and no retention
 policy yet. The full list, including what has not been tested, is in
 [DESIGN.md](DESIGN.md#known-limits).
 

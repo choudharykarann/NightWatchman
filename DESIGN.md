@@ -20,7 +20,7 @@ with a vision-language model, and spends that model's time carefully.
 ```
 every frame      motion gate            < 1 ms      frame differencing
 moving frames    detector + tracker     ~40 ms      YOLOX-S on CPU
-rule triggers    vision model           ~5 s        local 4B model
+rule triggers    vision model           2-17 s      local 4B model
 ```
 
 A vision-language model takes seconds per look. A camera produces 25 frames a
@@ -68,6 +68,24 @@ The verdict schema lists `description`, then `reason`, then `verdict`. With
 constrained decoding the model writes fields in schema order, so it has to say
 what it sees before committing to yes or no. Putting `verdict` first would make
 the description a justification of a decision already made.
+
+## 4b. A confirmation gets a second look
+
+The first eval run had two false alarms, and both were the same failure: the
+model narrated an action that was not there ("climbs onto the table"). So a
+confirmation is asked again on different evidence, the trigger frame plus a
+close-up of the subject, and only becomes an alert if both looks agree.
+Rejections are not re-checked, so the extra call is paid only on would-be
+alerts, which are rare by design. An overturned confirmation is stored as a
+rejected alarm with both verdicts in its reason.
+
+On the 29 eval cases this took false alarms from 3 to 1 without losing a real
+alert. It did not fix small, blurry subjects: a close-up of twenty pixels is
+still twenty pixels.
+
+*Cost:* a real alert takes two model calls instead of one, and a real event the
+model sees only once in two looks is dropped. The eval shows no such miss, but
+29 cases cannot rule it out. `Verifier(second_look=False)` turns it off.
 
 ## 5. Fail open
 
@@ -150,7 +168,8 @@ The first end-to-end run timed out. `qwen3-vl:4b` is a thinking variant: on the
 compile prompt it reasoned for 2,500 tokens and never produced an answer, and
 the API flag to disable thinking is ignored for this model. Prefilling the
 assistant's turn with an empty `<think></think>` block skips the phase. Compile
-went from no answer in 65 s to about 1.5 s; verification is about 5 s.
+went from no answer in 65 s to about 1.5 s; a single verification takes 2 to
+5 s on a cool machine.
 
 The backend asks the server whether a model has the thinking capability and
 only prefills when it does.
@@ -194,6 +213,10 @@ Stated plainly, because a reviewer will find them anyway:
 - **No retention policy and no dashboard authentication.**
 - **The eval is small** (29 hand-labelled cases, 10 clips). It shows the
   mechanism works and where it breaks; it is not a benchmark.
+  The second look was designed after seeing the first run's errors and
+  measured on the same cases, so its gain is not a held-out result.
+- **Verification is slow under load.** The median was 17 s during the eval on a
+  throttling fanless laptop.
 
 ## Roadmap
 

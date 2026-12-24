@@ -1,7 +1,7 @@
 {
   "model": "qwen3-vl:4b",
   "cases": 29,
-  "wall_seconds": 1374.2,
+  "wall_seconds": 2094.7,
   "baseline": {
     "tp": 12,
     "fp": 11,
@@ -10,12 +10,20 @@
     "precision": 0.522,
     "recall": 1.0
   },
+  "first_look": {
+    "tp": 12,
+    "fp": 3,
+    "fn": 0,
+    "tn": 9,
+    "precision": 0.8,
+    "recall": 1.0
+  },
   "verified": {
     "tp": 12,
-    "fp": 2,
+    "fp": 1,
     "fn": 0,
-    "tn": 10,
-    "precision": 0.857,
+    "tn": 11,
+    "precision": 0.923,
     "recall": 1.0
   },
   "patrol": {
@@ -27,8 +35,8 @@
     "recall": 1.0
   },
   "frames": 14806,
-  "model_calls": 119,
-  "verify_ms_median": 12359,
+  "model_calls": 145,
+  "verify_ms_median": 17141,
   "outcomes": [
     {
       "id": "hardhat-missing",
@@ -38,18 +46,19 @@
       "expect": false,
       "triggered": true,
       "alerted": false,
+      "alerted_first_look": false,
       "triggers": 6,
       "model_calls": 6,
-      "verify_ms_median": 2470,
+      "verify_ms_median": 13200,
       "frames": 650,
       "detector_runs": 625,
       "said": [
-        "[rejected] A person in an orange vest and yellow hard hat is walking on the concrete floor with red markings.",
-        "[rejected] Worker in orange vest and yellow hard hat walking on concrete floor with red lines.",
-        "[rejected] Two individuals in orange vests and yellow hard hats are visible on the floor, both wearing hard hats.",
-        "[rejected] Two individuals in orange vests and yellow hard hats walk across the concrete floor in the warehouse area.",
-        "[rejected] Person in orange vest and yellow hard hat visible on floor, walking near red lines and columns.",
-        "[rejected] A person in an orange vest and yellow hard hat is standing on the floor."
+        "[rejected] Person in orange vest and yellow hard hat walking on marked floor area.",
+        "[rejected] Worker in orange vest and yellow hard hat walks on marked floor area.",
+        "[rejected] Two workers in orange vests and yellow hard hats are on the floor, no one missing hard hat.",
+        "[rejected] Two individuals in orange vests and yellow hard hats walking on the concrete floor.",
+        "[rejected] Person in orange vest and yellow hard hat standing on marked floor area.",
+        "[rejected] Person in orange vest and yellow hard hat standing on marked floor area."
       ]
     },
     {
@@ -60,15 +69,16 @@
       "expect": true,
       "triggered": true,
       "alerted": true,
+      "alerted_first_look": true,
       "triggers": 3,
-      "model_calls": 3,
-      "verify_ms_median": 2517,
+      "model_calls": 6,
+      "verify_ms_median": 12411,
       "frames": 650,
       "detector_runs": 625,
       "said": [
         "[confirmed] Worker in orange high-visibility vest walking onto marked floor area.",
-        "[confirmed] Two workers in orange high-visibility vests enter the marked area on the concrete floor.",
-        "[confirmed] Worker in orange high-visibility vest and yellow helmet entering the marked area on the concrete floor."
+        "[confirmed] Worker in orange high-visibility vest entering marked area on concrete floor.",
+        "[confirmed] Worker in orange high-visibility vest walking onto marked floor area."
       ]
     },
     {
@@ -79,18 +89,19 @@
       "expect": false,
       "triggered": true,
       "alerted": false,
+      "alerted_first_look": false,
       "triggers": 6,
       "model_calls": 6,
-      "verify_ms_median": 2465,
+      "verify_ms_median": 2911,
       "frames": 650,
       "detector_runs": 625,
       "said": [
-        "[rejected] A person in an orange vest and yellow helmet is walking upright in the warehouse area.",
         "[rejected] Worker in orange vest and yellow helmet walking on concrete floor with red lines.",
-        "[rejected] Two workers in yellow hard hats and orange vests stand upright near a column in the warehouse floor.",
+        "[rejected] Worker in orange vest and yellow helmet walking on concrete floor with red lines.",
+        "[rejected] Two workers in orange vests and yellow hard hats stand near a column in the warehouse floor.",
         "[rejected] Two workers in orange vests and yellow helmets walking on concrete floor near pillars.",
-        "[rejected] Worker in yellow hard hat and orange vest standing near red lines on concrete floor.",
-        "[rejected] Worker in orange vest and yellow helmet standing near red lines on concrete floor."
+        "[rejected] Worker in orange vest and yellow helmet standing near red lines on concrete floor.",
+        "[rejected] Worker in orange vest and yellow helmet standing near columns, not lying on ground."
       ]
     },
     {
@@ -101,14 +112,15 @@
       "expect": true,
       "triggered": true,
       "alerted": true,
+      "alerted_first_look": true,
       "triggers": 2,
-      "model_calls": 2,
-      "verify_ms_median": 12958,
+      "model_calls": 4,
+      "verify_ms_median": 24738,
       "frames": 298,
       "detector_runs": 174,
       "said": [
-        "[confirmed] A woman in a black top and grey skirt walks into the room from the bottom left.",
-        "[confirmed] Man in gray shirt and dark pants exits room, woman in black dress and man in white shirt and hat enter room through door."
+        "[confirmed] A person in a black top and grey skirt enters the room from the bottom of the frame.",
+        "[confirmed] Man in checkered shirt and woman in black dress enter room through door; man in white shirt and hat follows."
       ]
     },
     {
@@ -119,15 +131,16 @@
       "expect": true,
       "triggered": true,
       "alerted": true,
+      "alerted_first_look": true,
       "triggers": 3,
-      "model_calls": 3,
-      "verify_ms_median": 12359,
+      "model_calls": 4,
+      "verify_ms_median": 14312,
       "frames": 298,
       "detector_runs": 174,
       "said": [
-        "[rejected] A woman in a black top and grey skirt walks through the room without a hat.",
-        "[rejected] Two people walking toward the camera; one wears a black shirt, the other a blue top and striped skirt.",
-        "[confirmed] Three people walking through a room with wooden floors; one wears a straw hat."
+        "[rejected] Person entering room wearing dark top and skirt, no hat visible.",
+        "[rejected] Two people enter the room; one wears a black shirt, the other a blue top and striped skirt. No hats visible.",
+        "[confirmed] Three people enter the room; one wears a hat, moving toward the back wall."
       ]
     },
     {
@@ -138,17 +151,18 @@
       "expect": false,
       "triggered": true,
       "alerted": false,
+      "alerted_first_look": false,
       "triggers": 5,
       "model_calls": 5,
-      "verify_ms_median": 3052,
+      "verify_ms_median": 3784,
       "frames": 298,
       "detector_runs": 174,
       "said": [
-        "[rejected] A woman in a black top and grey skirt walks through the room, no ladder visible.",
-        "[rejected] Two people, one in black shirt and one in blue top with striped skirt, walking away from camera in empty room with wooden floor.",
-        "[rejected] Three people walking through a room with wooden floors and white walls; one in a plaid shirt, one in a black dress, one in a white shirt and hat.",
-        "[rejected] Three people walking in a room with wooden floors and white walls; one in a hat, one in a dress, one in a checkered shirt.",
-        "[rejected] A person in a light shirt and khaki pants is running across the room, no ladder visible."
+        "[rejected] A person in a black top and grey skirt walks through the room, no ladder visible.",
+        "[rejected] Two people walking through the room, one in black shirt, one in blue top and striped skirt.",
+        "[rejected] Three people walk through a room with wooden floors and white walls; one wears a plaid shirt, another a dark dress, and the third a white shirt and hat.",
+        "[rejected] Three people walk through a room with wooden floors and white walls; one person in a hat and white shirt moves toward a door.",
+        "[rejected] Person in light shirt and khaki pants running across room, no ladder visible."
       ]
     },
     {
@@ -159,13 +173,14 @@
       "expect": true,
       "triggered": true,
       "alerted": true,
+      "alerted_first_look": true,
       "triggers": 1,
-      "model_calls": 1,
-      "verify_ms_median": 12615,
+      "model_calls": 2,
+      "verify_ms_median": 28582,
       "frames": 298,
       "detector_runs": 174,
       "said": [
-        "[confirmed] Three people, two in casual clothing and one in a hat, are walking together in the room."
+        "[confirmed] Three people, including a man in a checkered shirt, a woman in black, and another in white with a hat, are walking together in the room."
       ]
     },
     {
@@ -176,14 +191,15 @@
       "expect": true,
       "triggered": true,
       "alerted": true,
+      "alerted_first_look": true,
       "triggers": 2,
-      "model_calls": 2,
-      "verify_ms_median": 13807,
+      "model_calls": 3,
+      "verify_ms_median": 25215,
       "frames": 324,
       "detector_runs": 187,
       "said": [
-        "[rejected] A person in dark clothing and light pants walks through the car park, no bicycle present.",
-        "[confirmed] Person on bicycle moving through car park, wearing dark clothing, near parking lines."
+        "[rejected] A person in dark clothing and light pants walks through the car park.",
+        "[confirmed] Person riding bicycle through car park, wearing dark clothing, moving along marked lines."
       ]
     },
     {
@@ -194,14 +210,15 @@
       "expect": false,
       "triggered": true,
       "alerted": false,
+      "alerted_first_look": false,
       "triggers": 2,
       "model_calls": 2,
-      "verify_ms_median": 12560,
+      "verify_ms_median": 15163,
       "frames": 324,
       "detector_runs": 187,
       "said": [
-        "[rejected] White car moving toward parking spaces in the lot.",
-        "[rejected] A person walks near parking lines, a light blue car is stationary, and a bicycle is visible."
+        "[rejected] White car driving into parking space near marked lines.",
+        "[rejected] A person walks near parking lines, a light blue car approaches from below, and a cyclist appears."
       ]
     },
     {
@@ -212,14 +229,15 @@
       "expect": true,
       "triggered": true,
       "alerted": true,
+      "alerted_first_look": true,
       "triggers": 2,
-      "model_calls": 2,
-      "verify_ms_median": 11793,
+      "model_calls": 4,
+      "verify_ms_median": 27404,
       "frames": 324,
       "detector_runs": 187,
       "said": [
-        "[confirmed] A white car is driving into the parking lot, entering a marked space.",
-        "[confirmed] A light-colored car is driving through the parking lot, with a cyclist nearby and a person walking."
+        "[confirmed] White car entering parking lot from left, moving toward marked spaces.",
+        "[rejected] A light blue car is driving in the parking lot, with no other vehicles or people visible."
       ]
     },
     {
@@ -230,16 +248,17 @@
       "expect": false,
       "triggered": true,
       "alerted": false,
+      "alerted_first_look": false,
       "triggers": 4,
       "model_calls": 4,
-      "verify_ms_median": 11552,
+      "verify_ms_median": 15849,
       "frames": 324,
       "detector_runs": 187,
       "said": [
         "[rejected] A person in a dark top and light pants walks across the parking lot, no dog visible.",
-        "[rejected] A person on a bicycle moves across the parking lot; no dog present.",
+        "[rejected] A person is walking a bicycle in the parking lot, no dog present.",
         "[rejected] A person in a light gray top and dark pants walks across the parking lot near the marked lines.",
-        "[rejected] A person on a bicycle is moving across the parking lot, no dog visible."
+        "[rejected] A person in dark clothing is walking a bicycle in the parking lot."
       ]
     },
     {
@@ -250,15 +269,16 @@
       "expect": true,
       "triggered": true,
       "alerted": true,
+      "alerted_first_look": true,
       "triggers": 3,
-      "model_calls": 3,
-      "verify_ms_median": 12060,
+      "model_calls": 5,
+      "verify_ms_median": 27310,
       "frames": 561,
       "detector_runs": 561,
       "said": [
-        "[rejected] Three people in aisle: one in teal jacket, one in brown jacket, one in blue jacket, all near white dish stacks.",
-        "[confirmed] Four people in aisle: blue jacket, black coat, teal top, brown jacket. Shelves with white dishes.",
-        "[confirmed] Four people in aisle: man in black, woman in black, man in blue, woman in teal, all near shelves."
+        "[rejected] Three people in aisle, one person in blue jacket, one in green top, one in brown jacket; shelves full of white dishes.",
+        "[rejected] Three people in aisle with white ceramics; one in blue jacket, one in teal top, one in brown jacket.",
+        "[confirmed] Three people in aisle with white ceramic items; one person in blue jacket, one in black coat, one in teal shirt."
       ]
     },
     {
@@ -269,18 +289,19 @@
       "expect": false,
       "triggered": true,
       "alerted": false,
+      "alerted_first_look": true,
       "triggers": 8,
-      "model_calls": 8,
-      "verify_ms_median": 12838,
+      "model_calls": 9,
+      "verify_ms_median": 15686,
       "frames": 561,
       "detector_runs": 561,
       "said": [
         "[rejected] A person in a brown jacket and yellow hat stands near shelves, not lying on the floor.",
-        "[rejected] A man in a brown jacket and yellow hat walks past stacked white dishes; a woman in a teal top with a ponytail follows him down the aisle.",
-        "[rejected] A woman in teal top and black pants reaches up to shelves; a man in brown jacket and yellow hat walks past; no one is lying on the floor.",
-        "[rejected] Two women, one in teal and one in brown, are working near stacked white ceramics; no one is lying on the floor.",
-        "[rejected] Woman in teal top and black pants reaches for stacked white dishes; others move around shelves.",
-        "[rejected] Woman in black coat walking, man in blue jacket, woman in teal shirt, and another person in brown jacket all moving normally through a warehouse aisle with white ceramic items."
+        "[rejected] Man in brown jacket and yellow hat walks past stacked white dishes; woman in teal top approaches shelves.",
+        "[rejected] Woman in teal jacket and black pants reaches up to shelves; man in brown jacket and yellow hat walks past; no one lying on floor.",
+        "[rejected] Two people in teal and brown jackets are near stacked white dishes; one is bent over, another stands by shelves.",
+        "[rejected] Woman in teal shirt reaching for stacked plates, no one lying on floor.",
+        "[rejected] Four people walking through a warehouse aisle with white ceramic items; no one lying on floor."
       ]
     },
     {
@@ -291,18 +312,19 @@
       "expect": false,
       "triggered": true,
       "alerted": false,
+      "alerted_first_look": false,
       "triggers": 8,
       "model_calls": 8,
-      "verify_ms_median": 3097,
+      "verify_ms_median": 3752,
       "frames": 561,
       "detector_runs": 561,
       "said": [
-        "[rejected] A person in a tan hat and brown jacket is visible near the right shelf.",
-        "[rejected] Man in brown jacket and yellow hat walks through shop; no one wears motorcycle helmet.",
-        "[rejected] A person in a teal jacket reaches up to shelves; another in a brown jacket and a third in a green jacket are visible. No motorcycle helmets present.",
-        "[rejected] Two women and a man are in a store aisle; one wears a green jacket, another brown, and a third has a hat. No motorcycle helmets visible.",
-        "[rejected] A person in a green shirt is arranging items, another in a brown jacket walks, and a man in blue stands near shelves; no motorcycle helmets visible.",
-        "[rejected] Four people walking through the shop; none wearing motorcycle helmets."
+        "[rejected] Person wearing a tan hat and brown jacket is visible near the right shelf.",
+        "[rejected] Man in brown jacket and yellow hat walks through shop; no motorcycle helmet visible.",
+        "[rejected] Three people in the shop; one in a green jacket, one in a brown jacket, and one in a green shirt. All are near shelves with white dishes.",
+        "[rejected] Two people in teal and brown jackets are sorting white ceramics; a third person in a green jacket and hat walks past shelves.",
+        "[rejected] Person in blue jacket and another in black coat near shelves; no one wears motorcycle helmet.",
+        "[rejected] Four people walking through a store aisle with white ceramic items; no one wears a motorcycle helmet."
       ]
     },
     {
@@ -312,19 +334,20 @@
       "kind": "presence",
       "expect": false,
       "triggered": true,
-      "alerted": true,
-      "triggers": 7,
-      "model_calls": 7,
-      "verify_ms_median": 12982,
+      "alerted": false,
+      "alerted_first_look": false,
+      "triggers": 8,
+      "model_calls": 8,
+      "verify_ms_median": 13873,
       "frames": 1394,
       "detector_runs": 1261,
       "said": [
-        "[rejected] A person in a gray dress and dark shoes walks toward a round table in a room with wooden floors and white walls.",
+        "[rejected] A person in a grey dress and dark tights walks toward a round table in a room with wooden floors and white walls.",
+        "[rejected] A person in dark clothing approaches a round table near a wall, moving toward it.",
+        "[rejected] Person in black coat and jeans approaches table, then moves toward wall, no climbing observed.",
         "[rejected] A person in black clothing approaches a round table near a wall, moving toward it.",
-        "[confirmed] Person in black coat and jeans moves toward table, then climbs it near wall.",
-        "[rejected] A person in black clothing approaches a round table near a wall, no climbing observed.",
-        "[rejected] A person in a gray sweater and dark pants approaches a small round table near a wall.",
-        "[rejected] A person in a gray sweater and dark pants stands facing a white table in a room with wooden floors."
+        "[rejected] A person in black clothing approaches a round table near a wall.",
+        "[rejected] A person in a grey sweater and dark pants is approaching a round table in a room with wooden flooring."
       ]
     },
     {
@@ -335,17 +358,18 @@
       "expect": true,
       "triggered": true,
       "alerted": true,
+      "alerted_first_look": true,
       "triggers": 5,
-      "model_calls": 5,
-      "verify_ms_median": 12927,
+      "model_calls": 10,
+      "verify_ms_median": 23652,
       "frames": 1394,
       "detector_runs": 1261,
       "said": [
-        "[confirmed] A person in a gray dress and dark shoes is standing near the table.",
-        "[confirmed] A person in black clothing stands at a table in a room with wooden floors and white walls.",
-        "[confirmed] Woman in black standing at a table in a room with wooden floors and white walls.",
-        "[confirmed] A person in a gray sweater and dark pants stands at a table in a room with wooden floors and white walls.",
-        "[confirmed] Man in gray shirt and blue jeans stands near table in room with wooden floor and white walls."
+        "[confirmed] A person in a gray dress and dark shoes stands at the table.",
+        "[confirmed] Person in black hoodie and dark pants standing at table in room with wooden floor and white walls.",
+        "[confirmed] Woman in black standing at table in room with wooden floor and white walls.",
+        "[confirmed] Person in gray sweater and dark pants standing at table in room with wooden floor and white walls.",
+        "[confirmed] Man in gray shirt and blue jeans stands at table in room with wooden floor and white walls."
       ]
     },
     {
@@ -356,13 +380,14 @@
       "expect": true,
       "triggered": true,
       "alerted": true,
+      "alerted_first_look": true,
       "triggers": 1,
-      "model_calls": 1,
-      "verify_ms_median": 14636,
+      "model_calls": 2,
+      "verify_ms_median": 23358,
       "frames": 189,
       "detector_runs": 114,
       "said": [
-        "[confirmed] A red car moves from the bottom of the frame to the center, then exits the view. A silver car remains stationary."
+        "[confirmed] Red car moving through parking lot, silver car stationary nearby."
       ]
     },
     {
@@ -373,6 +398,7 @@
       "expect": false,
       "triggered": false,
       "alerted": false,
+      "alerted_first_look": false,
       "triggers": 0,
       "model_calls": 0,
       "verify_ms_median": 0,
@@ -388,14 +414,15 @@
       "expect": true,
       "triggered": true,
       "alerted": true,
+      "alerted_first_look": true,
       "triggers": 2,
-      "model_calls": 2,
-      "verify_ms_median": 14615,
+      "model_calls": 3,
+      "verify_ms_median": 24289,
       "frames": 246,
       "detector_runs": 246,
       "said": [
-        "[rejected] Four individuals seated at tables in a room; all are seated, no one standing.",
-        "[confirmed] A person stands at a table while others sit; one wears a dark jacket, another a dark shirt, all in a classroom setting."
+        "[rejected] Four individuals seated at tables; one person stands while others remain seated in a room with blue carpet and whiteboards.",
+        "[confirmed] Man stands while others seated in classroom; blue jacket, dark shirt, blue chairs, white tables."
       ]
     },
     {
@@ -406,14 +433,15 @@
       "expect": false,
       "triggered": true,
       "alerted": false,
+      "alerted_first_look": false,
       "triggers": 2,
       "model_calls": 2,
-      "verify_ms_median": 2978,
+      "verify_ms_median": 2908,
       "frames": 246,
       "detector_runs": 246,
       "said": [
-        "[rejected] Four individuals seated at tables in a room; no visible fighting or physical contact between any people.",
-        "[rejected] A person stands at a table while others sit; no physical conflict observed."
+        "[rejected] Four individuals seated at tables in a room; no physical altercation observed.",
+        "[rejected] Man in blue jacket stands up, others seated; no fighting observed."
       ]
     },
     {
@@ -424,13 +452,14 @@
       "expect": true,
       "triggered": true,
       "alerted": true,
+      "alerted_first_look": true,
       "triggers": 2,
-      "model_calls": 2,
-      "verify_ms_median": 14707,
+      "model_calls": 3,
+      "verify_ms_median": 22632,
       "frames": 298,
       "detector_runs": 298,
       "said": [
-        "[rejected] Three identical bottles with blue caps remain on the table; no person is seen moving or removing any.",
+        "[rejected] Three identical bottles with blue caps remain on the table; no person is removing any.",
         "[confirmed] A person in red shirt removes a bottle from the table, with two bottles remaining."
       ]
     },
@@ -442,9 +471,10 @@
       "expect": true,
       "triggered": true,
       "alerted": true,
+      "alerted_first_look": true,
       "triggers": 1,
-      "model_calls": 1,
-      "verify_ms_median": 15835,
+      "model_calls": 2,
+      "verify_ms_median": 22219,
       "frames": 546,
       "detector_runs": 455,
       "said": [
@@ -459,18 +489,19 @@
       "expect": false,
       "triggered": true,
       "alerted": false,
+      "alerted_first_look": true,
       "triggers": 6,
-      "model_calls": 6,
-      "verify_ms_median": 15132,
+      "model_calls": 7,
+      "verify_ms_median": 14194,
       "frames": 546,
       "detector_runs": 455,
       "said": [
-        "[rejected] A man in a blue shirt and jeans walks down a hallway with white walls and a hanging light; no mask visible.",
-        "[rejected] A woman in a white dress walks down the hallway; no mask visible on her face.",
-        "[rejected] Two people walking down a hallway; both visible without masks, wearing dresses and vests.",
-        "[rejected] Three people walking down a hallway; two women and one man visible, no masks on faces.",
-        "[rejected] Three people walking in an office hallway; two women and one man, all visible without masks.",
-        "[rejected] A woman in a black dress and light cardigan walks down a hallway with white walls and a hanging light."
+        "[rejected] A man in a blue shirt and jeans walks down a hallway; no mask visible on his face.",
+        "[rejected] A person in a white dress walks down the hallway; no mask visible on their face.",
+        "[rejected] Two people walking down a hallway; one wears a white dress, the other a black shirt with a patterned vest. No masks visible.",
+        "[rejected] Three people enter a hallway; one wears a dress, another a shirt, and a third a dark top. All visible without masks.",
+        "[rejected] Three people standing in an office hallway; no one wearing a mask over their face.",
+        "[rejected] Woman in black dress and light cardigan walking down hallway, no mask visible."
       ]
     },
     {
@@ -481,18 +512,19 @@
       "expect": false,
       "triggered": true,
       "alerted": true,
-      "triggers": 9,
-      "model_calls": 9,
-      "verify_ms_median": 15297,
+      "alerted_first_look": true,
+      "triggers": 8,
+      "model_calls": 11,
+      "verify_ms_median": 13536,
       "frames": 795,
       "detector_runs": 795,
       "said": [
-        "[rejected] Three individuals walking on pavement; no one lying on grass. All wearing dark clothing.",
-        "[rejected] Three people walking on pavement; one person in red jacket holding paper, another in black coat, and two others near sign. No one lying on grass.",
-        "[confirmed] A person in dark clothing is lying on the grass near the edge of the paved area.",
-        "[confirmed] A person in dark clothing is lying on the grass near the edge of the paved area.",
-        "[rejected] A person in black coat and blue jeans is walking on the grass, not lying down.",
-        "[rejected] A person in black coat and blue jeans is walking on the grass, not lying down."
+        "[rejected] Three individuals walking on pavement; no one lying on grass.",
+        "[confirmed] Three people walking on grass near building; one person lying on grass with yellow clothing.",
+        "[rejected] Person in black coat lying on grass near yellow marker, no other individuals on grass.",
+        "[rejected] Person in black coat lying on grass near yellow marker.",
+        "[confirmed] Person in dark jacket and jeans lying on grass near yellow marker.",
+        "[rejected] Person in black coat standing on grass, no one lying down."
       ]
     },
     {
@@ -503,17 +535,18 @@
       "expect": true,
       "triggered": true,
       "alerted": true,
+      "alerted_first_look": true,
       "triggers": 5,
       "model_calls": 5,
-      "verify_ms_median": 5936,
+      "verify_ms_median": 6325,
       "frames": 1087,
       "detector_runs": 1087,
       "said": [
-        "[confirmed] Firefighting crew in orange gear spraying water at a burning building with flames and smoke visible.",
-        "[confirmed] Fire visible at building entrance with flames and smoke; firefighters in orange uniforms responding on street.",
-        "[confirmed] Yellow bus on fire with thick smoke, people nearby; one person spraying water.",
-        "[confirmed] Yellow vehicle on fire with smoke, people gathered nearby, one filming on phone.",
-        "[confirmed] Fire truck spraying water on burning vehicle near closed shop with graffiti, firefighters in orange uniforms visible."
+        "[confirmed] Fire visible at building entrance, flames and smoke, firefighter in orange uniform spraying water.",
+        "[confirmed] Fire visible at building entrance, flames and smoke rising; firefighters in orange uniforms present.",
+        "[confirmed] Yellow bus on fire with thick smoke, people nearby; no fire extinguisher or water visible.",
+        "[confirmed] A yellow vehicle on fire with smoke rising, surrounded by onlookers on a street.",
+        "[confirmed] Fire visible at a vehicle; firefighters in orange uniforms spraying water; smoke rising from building."
       ]
     },
     {
@@ -524,9 +557,10 @@
       "expect": false,
       "triggered": true,
       "alerted": false,
+      "alerted_first_look": false,
       "triggers": 7,
       "model_calls": 7,
-      "verify_ms_median": 6119,
+      "verify_ms_median": 19200,
       "frames": 561,
       "detector_runs": 561,
       "said": []
@@ -539,9 +573,10 @@
       "expect": false,
       "triggered": true,
       "alerted": false,
+      "alerted_first_look": false,
       "triggers": 4,
       "model_calls": 4,
-      "verify_ms_median": 6551,
+      "verify_ms_median": 22126,
       "frames": 246,
       "detector_runs": 246,
       "said": []
@@ -554,9 +589,10 @@
       "expect": false,
       "triggered": true,
       "alerted": false,
+      "alerted_first_look": false,
       "triggers": 5,
       "model_calls": 5,
-      "verify_ms_median": 6727,
+      "verify_ms_median": 20432,
       "frames": 298,
       "detector_runs": 174,
       "said": []
@@ -569,9 +605,10 @@
       "expect": false,
       "triggered": true,
       "alerted": false,
+      "alerted_first_look": false,
       "triggers": 8,
       "model_calls": 8,
-      "verify_ms_median": 6943,
+      "verify_ms_median": 17141,
       "frames": 650,
       "detector_runs": 625,
       "said": []

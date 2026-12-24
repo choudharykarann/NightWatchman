@@ -14,6 +14,7 @@ from __future__ import annotations
 import datetime as dt
 import logging
 import queue
+import re
 import threading
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
@@ -123,6 +124,7 @@ class Watcher:
         on_event: Callable[[Event], None] | None = None,
         tamper: bool = True,
         on_frame: Callable[[Frame, list[Track], float], None] | None = None,
+        memory_dir: Path | None = None,
     ) -> None:
         self.source = source
         self.zones = zones
@@ -142,6 +144,12 @@ class Watcher:
         self.tracker = Tracker()
         # Only the senses some order refers to are created; the rest cost nothing.
         self.senses = make_senses([rule.sense for rule in rules])
+        # A sense that learns (what is normal on this camera) picks up where it
+        # left off. Replays pass no memory_dir, so they stay deterministic.
+        self.memory_dir = memory_dir
+        for sense in self.senses:
+            if memory_dir is not None:
+                sense.load(self._memory_file(sense.name))
         self.gate = MotionGate()
         self.tamper = TamperMonitor() if tamper else None
         self.buffer = FrameBuffer()
@@ -196,7 +204,8 @@ class Watcher:
             if alarm is not None:
                 self._tamper_alert(alarm, frame, when)
         with self._lock:
-            signals = [s for sense in self.senses for s in sense.update(View(frame, tracks, t))]
+            view = View(frame, tracks, t, when)
+            signals = [s for sense in self.senses for s in sense.update(view)]
             self.stats.signals += len(signals)
             triggers = self.engine.step(tracks, t, when, (w, h), motion, signals)
         for trigger in triggers:
@@ -218,6 +227,14 @@ class Watcher:
             self._worker.join(timeout=600)
             self._worker = None
         self._write_finished_clips(t, final=True)
+        if self.memory_dir is not None:
+            for sense in self.senses:
+                sense.save(self._memory_file(sense.name))
+
+    def _memory_file(self, sense: str) -> Path:
+        assert self.memory_dir is not None
+        camera = re.sub(r"[^A-Za-z0-9]+", "-", self.source).strip("-") or "camera"
+        return self.memory_dir / f"{camera}.{sense}.json"
 
     # -- internals -----------------------------------------------------------
 

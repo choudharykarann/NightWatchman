@@ -83,3 +83,37 @@ def coordinate_grid(frame: Frame, step: float = 0.1) -> Frame:
         cv2.putText(out, label, (4, y - 4), cv2.FONT_HERSHEY_SIMPLEX, 0.5 * s, AMBER,
                     max(1, round(2 * s)), cv2.LINE_AA)  # fmt: skip
     return out
+
+
+def habits_picture(frame: Frame, came: Sequence[float], ways: Sequence[int | None],
+                   cols: int, rows: int, caption: str) -> Frame:  # fmt: skip
+    """Draw what a camera has learned over one of its frames.
+
+    ``came`` is, for each grid cell, the share of tracks that came near it:
+    the brighter the cell, the more usual it is to be there. ``ways`` is the
+    compass bin (0 = right, clockwise) most tracks move in there, or None.
+    """
+    h, w = frame.shape[:2]
+    s = _scale(frame)
+    dim = cv2.addWeighted(frame, 0.45, np.zeros_like(frame), 0.55, 0)
+    grid = np.asarray(came, dtype=np.float32).reshape(rows, cols)
+    grid = grid / max(float(np.max(grid)), 1e-6)
+    heat = np.clip(cv2.resize(grid, (w, h), interpolation=cv2.INTER_CUBIC), 0.0, 1.0)[:, :, None]
+    amber = np.zeros_like(frame)
+    amber[:] = (40, 170, 255)
+    out = (frame * heat * 0.55 + amber * heat * 0.45 + dim * (1 - heat)).astype(np.uint8)
+    cw, ch = w / cols, h / rows
+    for i, way in enumerate(ways):
+        if way is None:
+            continue
+        row, col = divmod(i, cols)
+        cx, cy = (col + 0.5) * cw, (row + 0.5) * ch
+        angle = way * 2 * np.pi / 8
+        dx, dy = np.cos(angle) * cw * 0.3, np.sin(angle) * ch * 0.3
+        start, end = (int(cx - dx), int(cy - dy)), (int(cx + dx), int(cy + dy))
+        cv2.arrowedLine(out, start, end, (255, 255, 255), max(1, round(2 * s)), cv2.LINE_AA,
+                        tipLength=0.4)  # fmt: skip
+    bar = np.full((round(34 * s), w, 3), 24, dtype=np.uint8)
+    cv2.putText(bar, caption, (round(10 * s), round(23 * s)), cv2.FONT_HERSHEY_SIMPLEX,
+                0.5 * s, (235, 235, 235), max(1, round(s)), cv2.LINE_AA)  # fmt: skip
+    return np.vstack([out, bar])

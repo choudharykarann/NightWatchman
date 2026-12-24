@@ -17,10 +17,12 @@ to know about it:
 
 from __future__ import annotations
 
+import datetime as dt
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from importlib.metadata import entry_points
+from pathlib import Path
 from typing import ClassVar
 
 from ..geometry import Box
@@ -36,6 +38,7 @@ class View:
     frame: Frame
     tracks: Sequence[Track]
     t: float
+    when: dt.datetime | None = None  # wall-clock time, when the caller knows it
 
     @property
     def size(self) -> tuple[int, int]:
@@ -68,6 +71,13 @@ class Sense:
 
     def update(self, view: View) -> list[Signal]:
         raise NotImplementedError
+
+    # A sense may keep what it has learned between runs. Most have nothing to keep.
+    def load(self, path: Path) -> None:
+        """Restore what was learned on this camera before, if anything."""
+
+    def save(self, path: Path) -> None:
+        """Keep what has been learned on this camera."""
 
 
 _REGISTRY: dict[str, type[Sense]] = {}

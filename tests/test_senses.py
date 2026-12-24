@@ -62,7 +62,7 @@ def temporary_sense() -> Iterator[type[Sense]]:
 
 
 def test_builtin_senses_are_registered_with_everything_the_compiler_needs() -> None:
-    assert list(senses.available()) == ["fall", "flame", "running"]
+    assert list(senses.available()) == ["fall", "flame", "running", "unusual"]
     for plugin in senses.available().values():
         assert plugin.watches_for and plugin.phrases and plugin.verifier_note
         assert plugin.example[1].endswith("?")
@@ -92,7 +92,7 @@ def test_the_prompt_template_and_its_examples_still_fill_in() -> None:
     lines, examples = _sense_prompt()
     text = PROMPT.format(classes="person", zones="x", lines="y", order="z",
                          senses=lines, sense_examples=examples)  # fmt: skip
-    assert text.count('"sense":null') == 6 and text.count('"kind":"sense"') == 3
+    assert text.count('"sense":null') == 6 and text.count('"kind":"sense"') == 4
 
 
 def test_register_rejects_incomplete_duplicate_and_badly_named_senses() -> None:

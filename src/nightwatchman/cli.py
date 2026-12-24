@@ -279,6 +279,7 @@ def watch(
         source=source if is_live(source) else Path(source).name,
         rules=rules, zones=zones, detector=_detector(settings), verifier=Verifier(llm),
         store=store, notifiers=_notifiers(settings, quiet=False), media_dir=settings.data_dir,
+        memory_dir=settings.data_dir / "senses",
         sync=False, want_live_view=serve, on_event=_print_rejected,
     )  # fmt: skip
 
@@ -313,6 +314,61 @@ def serve(
     api = create_app(store=store, media_dir=settings.data_dir, rules=rules, zones=zones,
                      model=settings.model, llm=settings.make_llm())  # fmt: skip
     _serve(api, host, port)
+
+
+@app.command()
+def habits(
+    source: Annotated[str, typer.Argument(help='Webcam index ("0"), RTSP URL, or video file.')],
+    out: Annotated[Path, typer.Option(help="Where to save the picture.")] = Path("habits.jpg"),
+    fps: Annotated[float, typer.Option(help="Frames per second to look at.")] = 8.0,
+    seconds: Annotated[float, typer.Option(help="Stop after this long (0: to the end).")] = 0.0,
+) -> None:
+    """Watch a source and show what the `unusual` sense learns about it. No model."""
+    import cv2
+
+    from .annotate import habits_picture
+    from .senses import View
+    from .senses.unusual import BINS, COLS, ROWS, Unusual
+    from .track import Tracker
+
+    detector, tracker, sense = _detector(Settings.from_env()), Tracker(), Unusual()
+    last = None
+    for item in open_source(source, fps=fps):
+        sense.update(View(item.frame, tracker.update(detector(item.frame), item.t), item.t))
+        last = item
+        if seconds and item.t >= seconds:
+            break
+    if last is None:
+        raise _fail(f"No frames could be read from {source}.")
+    sense.flush()
+    if not sense.habits:
+        raise _fail("Nothing was tracked, so there is nothing to show.")
+
+    table = Table(title=f"What was learned in {last.t:.0f}s", show_lines=True)
+    for column in ("Kind", "Seen", "Usual top speed", "Usual longest stop", "Rarest it can call"):
+        table.add_column(column)
+    for group, learned in sorted(sense.habits.items(), key=lambda kv: -kv[1].tracks):
+        speed = sorted(learned.speeds)[len(learned.speeds) // 2] if learned.speeds else 0.0
+        stay = sorted(learned.stays)[len(learned.stays) // 2] if learned.stays else 0.0
+        table.add_row(group, str(learned.tracks), f"{speed:.1f} heights/s", f"{stay:.0f}s",
+                      f"1 in {learned.tracks + 2}")  # fmt: skip
+    console.print(table)
+
+    group, learned = max(sense.habits.items(), key=lambda kv: kv[1].tracks)
+    came = [n / max(learned.tracks, 1) for n in learned.place]
+    ways: list[int | None] = []
+    for cell in range(COLS * ROWS):
+        moved, best = learned.moving[cell], max(range(BINS), key=lambda b: learned.heading[cell][b])
+        agree = learned.heading[cell][best]
+        ways.append(best if moved >= 2 and agree >= 0.5 * moved else None)
+    caption = (
+        f"{learned.tracks} x {group} in {last.t:.0f}s. Bright: where they go. Arrows: which way."
+    )
+    cv2.imwrite(str(out), habits_picture(last.frame, came, ways, COLS, ROWS, caption))
+    console.print(
+        f"Saved {out}. It reports what fewer than 1 in {sense.rarity:.0f} did, so it stays "
+        f"quiet until it has seen about {sense.rarity:.0f} of a kind."
+    )
 
 
 @app.command(name="senses")

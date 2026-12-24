@@ -179,6 +179,7 @@ function openDetail(id) {
     ["Verifier's reason", event.reason || "—"],
     ["Confidence", event.status === "unverified" ? "—" : `${Math.round(event.confidence * 100)}%`],
     ["Checked by", event.model ? `${event.model} in ${(event.verify_ms / 1000).toFixed(1)}s` : "—"],
+    ["Second look", { agreed: "Confirmed again on a close-up", overturned: "Overturned the first verdict" }[event.second_look] || "Not needed"],
     ["Camera", event.source],
   ];
   for (const [k, v] of rows) facts.append(el("dt", "", k), el("dd", "", v));

@@ -86,6 +86,13 @@ class Store:
         self._lock = threading.Lock()
         with self._lock:
             self._db.executescript("PRAGMA journal_mode=WAL;" + SCHEMA)
+            # Databases written before the second look existed lack its column.
+            columns = {row["name"] for row in self._db.execute("PRAGMA table_info(events)")}
+            if "second_look" not in columns:
+                self._db.execute(
+                    "ALTER TABLE events ADD COLUMN second_look TEXT NOT NULL DEFAULT 'none'"
+                )
+                self._db.commit()
 
     def add(self, event: Event) -> Event:
         row = event.to_dict()

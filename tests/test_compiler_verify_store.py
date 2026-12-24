@@ -286,3 +286,20 @@ def test_ordinary_models_and_opt_in_thinking_are_left_alone() -> None:
     llm, sent = _ollama(["thinking"], allow_thinking=True)
     llm.ask("hi", {"type": "object"})
     assert [m["role"] for m in sent[0]["messages"]] == ["user"]
+
+
+def test_store_opens_a_database_from_before_the_second_look(tmp_path: Path) -> None:
+    import sqlite3
+
+    from nightwatchman.store import SCHEMA
+
+    path = tmp_path / "old.db"
+    old = sqlite3.connect(path)
+    old.executescript(SCHEMA.replace("    second_look TEXT NOT NULL,", "   "))
+    old.close()
+    store = Store(path)
+    saved = store.add(Event(at="2026-01-01T00:00:00", source="cam", rule_id="r", order_text="o",
+                            kind="presence", status="confirmed", trigger="t"))  # fmt: skip
+    assert saved.id is not None
+    loaded = store.get(saved.id)
+    assert loaded is not None and loaded.second_look == "none"

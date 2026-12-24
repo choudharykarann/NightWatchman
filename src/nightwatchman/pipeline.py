@@ -25,16 +25,20 @@ import cv2
 from .alerts import Notifier
 from .annotate import live_view, thumbnail
 from .clips import FrameBuffer, write_clip
+from .geometry import Box
 from .motion import MotionGate
 from .orders.schema import Rule, Zones
 from .rules import RuleEngine, Trigger
 from .sources import Timed
 from .store import Event, Store
+from .tamper import Tamper, TamperMonitor
 from .track import Tracker
 from .types import Detection, Frame
 from .verify import Verification, Verifier
 
 log = logging.getLogger("nightwatchman")
+
+TAMPER_ORDER = "Built in: tell me if the camera is covered, blurred or moved."
 
 
 class Detector(Protocol):
@@ -51,6 +55,7 @@ class Stats:
     rejected: int = 0
     unverified: int = 0
     patrol_clear: int = 0  # patrol checks where the model saw nothing wrong
+    tamper: int = 0  # times the camera was covered, blurred or moved
     verify_ms: list[int] = field(default_factory=list)
 
     def summary(self) -> dict[str, float | int]:
@@ -64,6 +69,7 @@ class Stats:
             "rejected": self.rejected,
             "unverified": self.unverified,
             "patrol_clear": self.patrol_clear,
+            "tamper": self.tamper,
             "verify_ms_median": ms[len(ms) // 2] if ms else 0,
         }
 
@@ -112,6 +118,7 @@ class Watcher:
         clip_post_s: float = 3.0,
         want_live_view: bool = False,
         on_event: Callable[[Event], None] | None = None,
+        tamper: bool = True,
     ) -> None:
         self.source = source
         self.zones = zones
@@ -129,6 +136,7 @@ class Watcher:
         self.engine = RuleEngine(rules, zones)
         self.tracker = Tracker()
         self.gate = MotionGate()
+        self.tamper = TamperMonitor() if tamper else None
         self.buffer = FrameBuffer()
         self.stats = Stats()
         self.events: list[Event] = []
@@ -176,6 +184,10 @@ class Watcher:
                 clip.frames.append((t, jpeg))
 
         when = self._when(t)
+        if self.tamper is not None:
+            alarm = self.tamper.update(frame, t)
+            if alarm is not None:
+                self._tamper_alert(alarm, frame, when)
         with self._lock:
             triggers = self.engine.step(tracks, t, when, (w, h), motion)
         for trigger in triggers:
@@ -202,6 +214,26 @@ class Watcher:
         if self.start_time is not None:
             return self.start_time + dt.timedelta(seconds=t)
         return dt.datetime.now()
+
+    def _tamper_alert(self, alarm: Tamper, frame: Frame, when: dt.datetime) -> None:
+        """Alert that the camera is blind. No vision model: it has nothing to look at."""
+        event = Event(
+            at=when.isoformat(timespec="seconds"),
+            source=self.source,
+            rule_id="tamper",
+            order_text=TAMPER_ORDER,
+            kind="tamper",
+            status="confirmed",
+            trigger=alarm.detail,
+            description=alarm.message,
+            reason="Built-in camera health check, measured from the image itself.",
+            confidence=1.0,
+        )
+        # The seconds before the view was lost are the ones worth keeping.
+        clip = _PendingClip(self.buffer.snapshot(), until=alarm.t + self.clip_post_s)
+        self._clips.append(clip)
+        self.stats.tamper += 1
+        self._publish(event, frame, (), clip)
 
     def _dispatch(self, trigger: Trigger, frame: Frame, when: dt.datetime) -> None:
         if trigger.rule.kind == "patrol":
@@ -264,18 +296,6 @@ class Watcher:
             second_look=result.second_look,
             boxes=[list(b) for b in trigger.boxes],
         )
-        thumb_path: Path | None = None
-        if self.media_dir is not None:
-            with self._lock:
-                self._counter += 1
-                name = f"{job.when:%Y%m%d-%H%M%S}-{self._counter:04d}.jpg"
-            thumb_path = self.media_dir / "thumbs" / name
-            thumb_path.parent.mkdir(parents=True, exist_ok=True)
-            cv2.imwrite(str(thumb_path), thumbnail(job.frames[-1], trigger.boxes, self.zones))
-            event.thumb = f"thumbs/{name}"
-        if self.store is not None:
-            self.store.add(event)
-
         with self._lock:
             if result.status == "confirmed":
                 self.stats.confirmed += 1
@@ -285,12 +305,31 @@ class Watcher:
                 self.stats.unverified += 1
             if result.status != "rejected":
                 self.engine.confirm(rule.id, trigger.t, trigger.track_ids)
+        self._publish(event, job.frames[-1], trigger.boxes, job.clip)
+
+    def _publish(
+        self, event: Event, frame: Frame, boxes: Sequence[Box], clip: _PendingClip
+    ) -> None:
+        """Save an event with its thumbnail, attach its clip, and tell the owner."""
+        thumb_path: Path | None = None
+        if self.media_dir is not None:
+            with self._lock:
+                self._counter += 1
+                name = f"{event.at.replace('-', '').replace(':', '').replace('T', '-')}"
+                name = f"{name}-{self._counter:04d}.jpg"
+            thumb_path = self.media_dir / "thumbs" / name
+            thumb_path.parent.mkdir(parents=True, exist_ok=True)
+            cv2.imwrite(str(thumb_path), thumbnail(frame, boxes, self.zones))
+            event.thumb = f"thumbs/{name}"
+        if self.store is not None:
+            self.store.add(event)
+        with self._lock:
             self.events.append(event)
 
-        job.clip.event_id = event.id if event.id is not None else -1
-        job.clip.resolved = True
+        clip.event_id = event.id if event.id is not None else -1
+        clip.resolved = True
 
-        if result.status != "rejected":
+        if event.status != "rejected":
             for notifier in self.notifiers:
                 try:
                     notifier.notify(event, thumb_path)

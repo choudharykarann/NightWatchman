@@ -121,7 +121,7 @@ def run_case(
     start = dt.datetime(2026, 1, 1, hour, minute)
     watcher = Watcher(
         source=case.clip, rules=[rule], zones=case.zones, detector=detector,
-        verifier=verifier, start_time=start, sync=True,
+        verifier=verifier, start_time=start, sync=True, tamper=False,
     )  # fmt: skip
     stats = watcher.run(open_source(str(root / case.clip), fps=fps))
     alerted = any(e.status != "rejected" for e in watcher.events)
